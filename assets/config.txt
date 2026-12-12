@@ -1,0 +1,12 @@
+# Configuracao principal da Engine3D (formato textual unificado)
+window {
+    title "Engine3D - Fase 1 (Fundacao)"
+    width 1280
+    height 720
+}
+
+render {
+    internal_width 320
+    internal_height 180
+    target_fps 60
+}
