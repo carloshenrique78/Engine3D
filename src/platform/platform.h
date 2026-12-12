@@ -2,7 +2,6 @@
 
 #include "../core/types.h"
 
-// Framebuffer em memoria RAM (formato 0x00RRGGBB)
 struct Framebuffer {
     u32* pixels = nullptr;
     i32 width = 0;
@@ -28,7 +27,6 @@ inline void fb_clear(Framebuffer* fb, u32 color) {
     }
 }
 
-// Salva o framebuffer em PPM P6 (zero dependencias, verificavel no modo headless)
 inline bool fb_save_ppm(const Framebuffer* fb, const char* path) {
     if (!fb || !fb->pixels) return false;
     FILE* f = std::fopen(path, "wb");
@@ -49,16 +47,20 @@ inline bool fb_save_ppm(const Framebuffer* fb, const char* path) {
     return true;
 }
 
-// Codigos de tecla portaveis
 enum KeyCode : u8 {
     KEY_NONE = 0,
     KEY_ESCAPE,
     KEY_SPACE,
+    KEY_SHIFT,
     KEY_ENTER,
     KEY_W,
     KEY_A,
     KEY_S,
     KEY_D,
+    KEY_Q,
+    KEY_E,
+    KEY_T,
+    KEY_F,
     KEY_UP,
     KEY_DOWN,
     KEY_LEFT,
@@ -79,7 +81,6 @@ bool platform_poll_events(PlatformWindow* win, InputState* input);
 void platform_present_framebuffer(PlatformWindow* win, const Framebuffer* fb);
 void platform_set_title(PlatformWindow* win, const char* title);
 
-// Temporizacao de alta precisao
 void platform_time_init();
 f64  platform_time_seconds();
 void platform_sleep_ms(u32 ms);

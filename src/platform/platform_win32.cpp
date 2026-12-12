@@ -1,6 +1,5 @@
 #undef UNICODE
 #undef _UNICODE
-
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -21,11 +20,16 @@ static KeyCode map_vk_to_keycode(WPARAM vk) {
     switch (vk) {
         case VK_ESCAPE: return KEY_ESCAPE;
         case VK_SPACE:  return KEY_SPACE;
+        case VK_SHIFT:  return KEY_SHIFT;
         case VK_RETURN: return KEY_ENTER;
         case 'W':       return KEY_W;
         case 'A':       return KEY_A;
         case 'S':       return KEY_S;
         case 'D':       return KEY_D;
+        case 'Q':       return KEY_Q;
+        case 'E':       return KEY_E;
+        case 'T':       return KEY_T;
+        case 'F':       return KEY_F;
         case VK_UP:     return KEY_UP;
         case VK_DOWN:   return KEY_DOWN;
         case VK_LEFT:   return KEY_LEFT;
@@ -115,7 +119,7 @@ PlatformWindow* platform_window_create(Arena* arena, const char* title, i32 widt
 
     SetWindowLongPtrA(win->hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(win));
     win->hdc = GetDC(win->hwnd);
-    SetStretchBltMode(win->hdc, COLORONCOLOR); // Nearest-neighbor nitido (sem borrao)
+    SetStretchBltMode(win->hdc, COLORONCOLOR);
     return win;
 }
 
@@ -156,7 +160,7 @@ void platform_present_framebuffer(PlatformWindow* win, const Framebuffer* fb) {
     BITMAPINFO bmi{};
     bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bmi.bmiHeader.biWidth = fb->width;
-    bmi.bmiHeader.biHeight = -fb->height; // Top-down (y=0 no topo)
+    bmi.bmiHeader.biHeight = -fb->height;
     bmi.bmiHeader.biPlanes = 1;
     bmi.bmiHeader.biBitCount = 32;
     bmi.bmiHeader.biCompression = BI_RGB;
@@ -182,7 +186,7 @@ static LARGE_INTEGER g_qpc_freq{};
 
 void platform_time_init() {
     QueryPerformanceFrequency(&g_qpc_freq);
-    timeBeginPeriod(1); // Garante precisao de 1ms no Sleep() do Windows 11
+    timeBeginPeriod(1);
 }
 
 f64 platform_time_seconds() {

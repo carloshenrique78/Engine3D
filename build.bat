@@ -1,13 +1,14 @@
 @echo off
 setlocal
+cd /d "%~dp0"
 
 if not exist build mkdir build
 
-set SOURCES=src\main.cpp src\platform\platform_win32.cpp src\tests\tests.cpp
+set SOURCES=src\main.cpp src\platform\platform_win32.cpp src\render\mesh.cpp src\render\renderer.cpp src\tests\tests.cpp
 
 where cl >nul 2>nul
 if %ERRORLEVEL% EQU 0 (
-    echo [BUILD] Compilando com MSVC cl.exe...
+    echo [BUILD] Compilando Fase 2 com MSVC cl.exe...
     cl /nologo /std:c++20 /W4 /O2 /arch:AVX2 /EHsc /Isrc %SOURCES% /Fe:build\engine3d.exe /link user32.lib gdi32.lib winmm.lib
     if %ERRORLEVEL% NEQ 0 exit /b %ERRORLEVEL%
     del *.obj 2>nul
@@ -17,7 +18,7 @@ if %ERRORLEVEL% EQU 0 (
 
 where g++ >nul 2>nul
 if %ERRORLEVEL% EQU 0 (
-    echo [BUILD] Compilando com MinGW g++...
+    echo [BUILD] Compilando Fase 2 com MinGW g++...
     g++ -std=c++20 -Wall -Wextra -O3 -march=native -Isrc %SOURCES% -o build\engine3d.exe -luser32 -lgdi32 -lwinmm
     if %ERRORLEVEL% NEQ 0 exit /b %ERRORLEVEL%
     echo [BUILD] Sucesso: build\engine3d.exe

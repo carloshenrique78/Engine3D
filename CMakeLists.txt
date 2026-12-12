@@ -7,6 +7,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_executable(engine3d
     src/main.cpp
     src/platform/platform_win32.cpp
+    src/render/mesh.cpp
+    src/render/renderer.cpp
     src/tests/tests.cpp
 )
 
@@ -14,6 +16,7 @@ target_include_directories(engine3d PRIVATE src)
 
 if(MSVC)
     target_compile_options(engine3d PRIVATE /W4 /O2 /arch:AVX2)
+    target_link_options(engine3d PRIVATE /SUBSYSTEM:CONSOLE)
 else()
     target_compile_options(engine3d PRIVATE -Wall -Wextra -O3 -march=native)
 endif()

@@ -1,0 +1,188 @@
+# Cena 3D de demonstracao - Fase 2 (Renderer 3D)
+environment {
+    sky_color 105 160 220
+    fog_color 155 185 215
+    fog_start 14.0
+    fog_end 46.0
+    sun_dir -0.55 -0.80 -0.35
+    sun_color 255 245 225
+    ambient 0.25
+}
+
+camera {
+    pos 0.0 4.2 11.5
+    target 0.0 1.2 0.0
+    fov 60.0
+    near 0.2
+    far 80.0
+}
+
+# Malha low-poly definida em texto: vertices [ x y z ... ] e faces [ i0 i1 i2 r g b ... ]
+mesh crystal {
+    vertices [
+         0.0  2.2  0.0
+        -0.8  0.9  0.8
+         0.8  0.9  0.8
+         0.8  0.9 -0.8
+        -0.8  0.9 -0.8
+         0.0  0.0  0.0
+    ]
+    faces [
+        0 1 2  90 215 245
+        0 2 3  65 185 225
+        0 3 4  50 155 200
+        0 4 1  75 200 235
+        5 2 1  45 130 175
+        5 3 2  35 110 155
+        5 4 3  30 95  140
+        5 1 4  40 120 165
+    ]
+}
+
+mesh pine_tree {
+    vertices [
+        # Tronco (0..7)
+        -0.22 0.0  0.22
+         0.22 0.0  0.22
+         0.22 0.0 -0.22
+        -0.22 0.0 -0.22
+        -0.18 1.2  0.18
+         0.18 1.2  0.18
+         0.18 1.2 -0.18
+        -0.18 1.2 -0.18
+        # Copa inferior (8..12)
+         0.0  2.6  0.0
+        -1.1  1.0  1.1
+         1.1  1.0  1.1
+         1.1  1.0 -1.1
+        -1.1  1.0 -1.1
+        # Copa superior (13..17)
+         0.0  3.6  0.0
+        -0.75 2.0  0.75
+         0.75 2.0  0.75
+         0.75 2.0 -0.75
+        -0.75 2.0 -0.75
+    ]
+    faces [
+        # Tronco marrom
+        0 1 5  115 78 48
+        0 5 4  115 78 48
+        1 2 6  95  62 38
+        1 6 5  95  62 38
+        2 3 7  85  55 34
+        2 7 6  85  55 34
+        3 0 4  105 70 42
+        3 4 7  105 70 42
+        # Copa inferior verde
+        8 9  10  52 132 64
+        8 10 11  42 112 54
+        8 11 12  36 98  48
+        8 12 9   46 122 58
+        # Copa superior verde claro
+        13 14 15  68 156 76
+        13 15 16  56 136 66
+        13 16 17  48 120 58
+        13 17 14  62 146 70
+    ]
+}
+
+# Instancias na cena (podem usar malhas de texto ou primitivas: box, ground)
+object {
+    mesh "ground"
+    pos 0.0 0.0 0.0
+    rot 0.0 0.0 0.0
+    scale 36.0 1.0 36.0
+    color 76 136 68
+}
+
+object {
+    mesh "crystal"
+    pos 0.0 0.4 0.0
+    rot 0.0 0.35 0.0
+    scale 1.2 1.2 1.2
+    color 255 255 255
+    spin_y 0.8
+}
+
+# Pedestal abaixo do cristal
+object {
+    mesh "box"
+    pos 0.0 0.2 0.0
+    rot 0.0 0.0 0.0
+    scale 2.2 0.4 2.2
+    color 145 148 156
+}
+
+# Pilares de pedra ao redor para testar oclusao (Z-Buffer) e neblina
+object {
+    mesh "box"
+    pos -3.5 1.3 -2.5
+    rot 0.0 0.2 0.0
+    scale 1.0 2.6 1.0
+    color 155 150 142
+}
+
+object {
+    mesh "box"
+    pos 3.5 1.6 -3.0
+    rot 0.0 -0.3 0.0
+    scale 1.1 3.2 1.1
+    color 148 144 138
+}
+
+object {
+    mesh "box"
+    pos -1.4 0.9 2.6
+    rot 0.0 0.5 0.0
+    scale 1.2 1.8 1.2
+    color 175 110 85
+}
+
+# Pinheiros em diferentes distancias (evidenciam a neblina atmosferica)
+object {
+    mesh "pine_tree"
+    pos -5.5 0.0 1.5
+    rot 0.0 0.4 0.0
+    scale 1.1 1.1 1.1
+    color 255 255 255
+}
+
+object {
+    mesh "pine_tree"
+    pos 5.2 0.0 2.0
+    rot 0.0 1.1 0.0
+    scale 1.25 1.25 1.25
+    color 255 255 255
+}
+
+object {
+    mesh "pine_tree"
+    pos -7.0 0.0 -9.0
+    rot 0.0 2.1 0.0
+    scale 1.4 1.4 1.4
+    color 255 255 255
+}
+
+object {
+    mesh "pine_tree"
+    pos 6.5 0.0 -12.0
+    rot 0.0 0.7 0.0
+    scale 1.5 1.5 1.5
+    color 255 255 255
+}
+
+object {
+    mesh "pine_tree"
+    pos 0.5 0.0 -22.0
+    rot 0.0 1.8 0.0
+    scale 1.8 1.8 1.8
+    color 255 255 255
+}
+
+object {
+    mesh "pine_tree"
+    pos -10.0 0.0 -28.0
+    rot 0.0 0.2 0.0
+    scale 2.0 2.0 2.0
+    color 255 255 255
+}
