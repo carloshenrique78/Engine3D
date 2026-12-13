@@ -53,6 +53,7 @@ enum KeyCode : u8 {
     KEY_SPACE,
     KEY_SHIFT,
     KEY_ENTER,
+    KEY_TAB,
     KEY_W,
     KEY_A,
     KEY_S,
@@ -61,6 +62,20 @@ enum KeyCode : u8 {
     KEY_E,
     KEY_T,
     KEY_F,
+    KEY_G,
+    KEY_V,
+    KEY_Z,
+    KEY_R,
+    KEY_1,
+    KEY_2,
+    KEY_3,
+    KEY_4,
+    KEY_5,
+    KEY_6,
+    KEY_LBRACKET,
+    KEY_RBRACKET,
+    KEY_F5,
+    KEY_F9,
     KEY_UP,
     KEY_DOWN,
     KEY_LEFT,
@@ -71,6 +86,13 @@ enum KeyCode : u8 {
 struct InputState {
     bool down[KEY_COUNT]{};
     bool pressed[KEY_COUNT]{};
+    i32 mouse_x = 0;
+    i32 mouse_y = 0;
+    i32 window_width = 1;
+    i32 window_height = 1;
+    i32 mouse_wheel = 0;
+    bool mouse_down[3]{};
+    bool mouse_pressed[3]{};
 };
 
 struct PlatformWindow;

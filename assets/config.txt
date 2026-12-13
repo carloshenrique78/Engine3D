@@ -1,6 +1,6 @@
 # Configuracao principal da Engine3D (formato textual unificado)
 window {
-    title "Engine3D - Fase 1 (Fundacao)"
+    title "Engine3D - Fase 3 (Mundo)"
     width 1280
     height 720
 }

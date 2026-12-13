@@ -9,6 +9,10 @@ add_executable(engine3d
     src/platform/platform_win32.cpp
     src/render/mesh.cpp
     src/render/renderer.cpp
+    src/render/text_view.cpp
+    src/world/terrain.cpp
+    src/world/world.cpp
+    src/world/editor.cpp
     src/tests/tests.cpp
 )
 

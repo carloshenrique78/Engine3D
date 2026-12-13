@@ -4,6 +4,10 @@
 #include "../math/math3d.h"
 #include "../render/mesh.h"
 #include "../render/renderer.h"
+#include "../render/text_view.h"
+#include "../world/terrain.h"
+#include "../world/world.h"
+#include "../world/editor.h"
 #include <cstdio>
 #include <cmath>
 #include <cstring>
@@ -111,13 +115,11 @@ static bool test_math3d() {
     Mat4 proj = mat4_perspective(90.0f * DEG2RAD, 1.0f, 1.0f, 11.0f);
     Mat4 vp = mat4_mul(proj, view);
 
-    // Ponto no centro (0,0,0) a distancia 5: w_clip = 5.0, x_ndc = 0, y_ndc = 0
     Vec4 clip = mat4_mul_vec4(vp, { 0.0f, 0.0f, 0.0f, 1.0f });
     TEST_ASSERT(std::fabs(clip.w - 5.0f) < 1e-4f);
     TEST_ASSERT(std::fabs(clip.x / clip.w) < 1e-4f);
     TEST_ASSERT(std::fabs(clip.y / clip.w) < 1e-4f);
 
-    // Profundidade NDC em [0, 1]: z_near=1 -> 0, z_far=11 -> 1, z=5 -> (5-1)/(11-1)*1.1/5 = 0.88
     f32 z_ndc = clip.z / clip.w;
     TEST_ASSERT(z_ndc > 0.0f && z_ndc < 1.0f);
     return true;
@@ -143,23 +145,22 @@ static bool test_scene_parser() {
 }
 
 static bool test_zbuffer_occlusion() {
-    // Dois cubos alinhados no eixo Z: um vermelho perto (z=0) e um azul atras (z=-3)
     const char* txt =
         "environment { sky_color 0 0 0 ambient 1.0 sun_dir 0 0 -1 sun_color 255 255 255 }\n"
         "camera { pos 0 0 4 target 0 0 0 fov 60 near 0.2 far 50 }\n"
         "object { mesh \"box\" pos 0 0 -3 scale 2 2 2 color 0 0 255 }\n"
         "object { mesh \"box\" pos 0 0  0 scale 1 1 1 color 255 0 0 }\n";
 
-    Arena a = arena_create(1024 * 1024);
+    Arena a = arena_create(6 * 1024 * 1024);
     Scene scene{};
     TEST_ASSERT(scene_load_from_str(&a, str_lit(txt), &scene));
 
     Framebuffer fb = fb_create(&a, 64, 64);
     Renderer3D* r = renderer_create(&a, 64, 64, 1);
+    TEST_ASSERT(r != nullptr);
 
     renderer_draw_scene(r, &fb, &scene, false, false);
 
-    // Pixel central (32, 32) deve mostrar o cubo vermelho da frente, nao o azul de tras
     u32 center = fb.pixels[32 * 64 + 32];
     u8 red = static_cast<u8>((center >> 16) & 0xFF);
     u8 blue = static_cast<u8>(center & 0xFF);
@@ -171,7 +172,7 @@ static bool test_zbuffer_occlusion() {
 }
 
 static bool test_multithread_determinism() {
-    Arena a = arena_create(2 * 1024 * 1024);
+    Arena a = arena_create(6 * 1024 * 1024);
     Scene scene{};
     TEST_ASSERT(scene_load_from_file(&a, "assets/scene_demo.txt", &scene));
 
@@ -179,6 +180,7 @@ static bool test_multithread_determinism() {
     Framebuffer fb_multi  = fb_create(&a, 160, 90);
 
     Renderer3D* r = renderer_create(&a, 160, 90, 4);
+    TEST_ASSERT(r != nullptr);
     renderer_draw_scene(r, &fb_single, &scene, true, false);
     renderer_draw_scene(r, &fb_multi,  &scene, true, true);
 
@@ -190,18 +192,191 @@ static bool test_multithread_determinism() {
     return true;
 }
 
+// === Testes da Fase 3 (Mundo) ===
+
+static bool test_terrain_streaming_and_edits() {
+    Arena a = arena_create(6 * 1024 * 1024);
+    TerrainConfig cfg{};
+    cfg.chunk_quads = 12;
+    cfg.quad_size = 2.0f;
+    cfg.stream_radius = 2; // 5x5 = 25 chunks
+
+    TerrainStreamer ts{};
+    TEST_ASSERT(terrain_init(&a, &ts, cfg));
+    terrain_update_streaming(&ts, { 0.0f, 5.0f, 0.0f }, true);
+
+    TEST_ASSERT(ts.stats.chunks_active == 25);
+    TEST_ASSERT(ts.stats.streamed_in_total == 25);
+    TEST_ASSERT(ts.stats.streamed_out_total == 0);
+
+    // Verifica presenca de agua na bacia do lago
+    bool found_water = false;
+    for (i32 i = 0; i < TERRAIN_MAX_CHUNKS; ++i) {
+        if (ts.chunks[i].active && ts.chunks[i].has_water_tris) {
+            found_water = true;
+            break;
+        }
+    }
+    TEST_ASSERT(found_water);
+
+    // Escultura no terreno e persistencia apos streaming out -> streaming in
+    f32 before_h = terrain_sample_height(&ts, 4.0f, 4.0f);
+    terrain_apply_brush(&ts, { 4.0f, before_h, 4.0f }, 4.0f, 7.5f, 0, 0.0f);
+    terrain_update_streaming(&ts, { 0.0f, 5.0f, 0.0f }, true);
+    f32 sculpted_h = terrain_sample_height(&ts, 4.0f, 4.0f);
+    TEST_ASSERT(sculpted_h > before_h + 4.0f);
+
+    // Move camera para longe: descarrega chunks antigos
+    terrain_update_streaming(&ts, { 160.0f, 5.0f, 160.0f }, true);
+    TEST_ASSERT(ts.stats.streamed_out_total > 0);
+    TEST_ASSERT(ts.stats.chunks_active == 25);
+
+    // Retorna para origem: chunk volta a carregar mantendo a edicao
+    terrain_update_streaming(&ts, { 0.0f, 5.0f, 0.0f }, true);
+    f32 reloaded_h = terrain_sample_height(&ts, 4.0f, 4.0f);
+    TEST_ASSERT(std::fabs(reloaded_h - sculpted_h) < 1e-4f);
+
+    arena_destroy(&a);
+    return true;
+}
+
+static bool test_world_sky_water_portals_determinism() {
+    Arena a = arena_create(16 * 1024 * 1024);
+    World w{};
+    TEST_ASSERT(world_load_from_file(&a, "assets/world_phase3.txt", &w));
+    TEST_ASSERT(w.zone_count >= 2);
+    TEST_ASSERT(w.active_zone == 0);
+
+    Framebuffer fb_single = fb_create(&a, 160, 90);
+    Framebuffer fb_multi  = fb_create(&a, 160, 90);
+    Renderer3D* r = renderer_create(&a, 160, 90, 4);
+    TEST_ASSERT(r != nullptr);
+
+    WorldRenderStats s1 = world_render(&w, r, &fb_single, true, false);
+    WorldRenderStats s2 = world_render(&w, r, &fb_multi, true, true);
+
+    TEST_ASSERT(s1.portals_visible >= 1);
+    TEST_ASSERT(s1.chunks_visible > 0);
+    TEST_ASSERT(s2.portals_visible == s1.portals_visible);
+    TEST_ASSERT(std::memcmp(fb_single.pixels, fb_multi.pixels, 160 * 90 * sizeof(u32)) == 0);
+
+    // Verifica que o framebuffer contem ceu, agua, terreno e interior visto atraves do portal
+    const u8* tags = renderer_tags_buffer(r);
+    bool has_sky = false, has_water = false, has_terrain = false, has_interior = false;
+    for (i32 i = 0; i < 160 * 90; ++i) {
+        u8 t = tags[i];
+        if (t == TAG_SKY || t == TAG_CLOUD || t == TAG_SUN) has_sky = true;
+        if (t == TAG_WATER) has_water = true;
+        if (t == TAG_TERRAIN_LOW || t == TAG_TERRAIN_MID || t == TAG_TERRAIN_HIGH) has_terrain = true;
+        if (t == TAG_INTERIOR) has_interior = true;
+    }
+    TEST_ASSERT(has_sky && has_water && has_terrain && has_interior);
+
+    renderer_destroy(r);
+    arena_destroy(&a);
+    return true;
+}
+
+static bool test_portal_traversal_and_exit_view() {
+    Arena a = arena_create(16 * 1024 * 1024);
+    World w{};
+    TEST_ASSERT(world_load_from_file(&a, "assets/world_phase3.txt", &w));
+
+    // Posiciona na frente do portal "entrada_santuario" (0, 1.0, -6.0) e atravessa para -Z
+    Vec3 prev_pos = { 0.0f, 2.3f, -5.2f };
+    w.camera.pos  = { 0.0f, 2.3f, -6.4f };
+    w.camera.yaw  = -PI32 * 0.5f;
+    w.camera.pitch = 0.0f;
+
+    world_update(&w, prev_pos, 1.0f / 60.0f);
+    TEST_ASSERT(w.active_zone == 1);
+
+    // Gira camera para tras (+Z) para enxergar o mundo exterior atraves de "saida_exterior"
+    w.camera.pos = { 0.0f, 1.4f, 3.0f };
+    w.camera.yaw = PI32 * 0.5f;
+    w.camera.pitch = 0.0f;
+
+    Framebuffer fb = fb_create(&a, 160, 90);
+    Renderer3D* r = renderer_create(&a, 160, 90, 2);
+    TEST_ASSERT(r != nullptr);
+
+    WorldRenderStats st = world_render(&w, r, &fb, true, true);
+    TEST_ASSERT(st.portals_visible >= 1);
+
+    const u8* tags = renderer_tags_buffer(r);
+    bool sees_exterior_through_portal = false;
+    for (i32 i = 0; i < 160 * 90; ++i) {
+        if (tags[i] == TAG_SKY || tags[i] == TAG_TERRAIN_MID || tags[i] == TAG_TERRAIN_LOW) {
+            sees_exterior_through_portal = true;
+            break;
+        }
+    }
+    TEST_ASSERT(sees_exterior_through_portal);
+
+    renderer_destroy(r);
+    arena_destroy(&a);
+    return true;
+}
+
+static bool test_editor_save_load_and_text_view() {
+    Arena a = arena_create(16 * 1024 * 1024);
+    World w1{};
+    TEST_ASSERT(world_load_from_file(&a, "assets/world_phase3.txt", &w1));
+
+    u32 base_objs = w1.zones[0].object_count;
+    f32 before_h = terrain_sample_height(&w1.terrain, 6.0f, 6.0f);
+    terrain_apply_brush(&w1.terrain, { 6.0f, before_h, 6.0f }, 3.5f, 5.0f, 0, 0.0f);
+    terrain_update_streaming(&w1.terrain, w1.camera.pos, false);
+    f32 edited_h = terrain_sample_height(&w1.terrain, 6.0f, 6.0f);
+
+    const Mesh* rock = find_mesh_by_name(w1.meshes, w1.mesh_count, str_lit("rock"));
+    TEST_ASSERT(rock != nullptr);
+    w1.zones[0].objects[w1.zones[0].object_count++] = SceneObject{
+        rock, { 6.0f, edited_h, 6.0f }, { 0.0f, 0.0f, 0.0f }, { 1.0f, 1.0f, 1.0f }, { 255, 255, 255 }, 0.0f
+    };
+
+    const char* saved_path = "build/test_world_saved.txt";
+    TEST_ASSERT(world_save_to_file(&w1, saved_path));
+
+    World w2{};
+    TEST_ASSERT(world_load_from_file(&a, saved_path, &w2));
+    TEST_ASSERT(w2.terrain.edit_count == w1.terrain.edit_count);
+    TEST_ASSERT(w2.zones[0].object_count == base_objs + 1);
+    TEST_ASSERT(std::fabs(terrain_sample_height(&w2.terrain, 6.0f, 6.0f) - edited_h) < 1e-2f);
+
+    Framebuffer fb = fb_create(&a, 160, 90);
+    Renderer3D* r = renderer_create(&a, 160, 90, 2);
+    TEST_ASSERT(r != nullptr);
+    WorldRenderStats st = world_render(&w2, r, &fb, true, true);
+
+    char tbuf[8192]{};
+    size_t tlen = text_view_render_world(r, &fb, &w2, st, tbuf, sizeof(tbuf));
+    TEST_ASSERT(tlen > 100);
+    TEST_ASSERT(std::strstr(tbuf, "=== TEXT_VIEW") != nullptr);
+    TEST_ASSERT(std::strstr(tbuf, "exterior") != nullptr);
+    TEST_ASSERT(std::strstr(tbuf, "Portal") != nullptr);
+
+    renderer_destroy(r);
+    arena_destroy(&a);
+    return true;
+}
+
 i32 run_all_tests() {
-    std::printf("=== Executando Suite de Testes (Fase 1 + Fase 2) ===\n");
+    std::printf("=== Executando Suite de Testes (Fase 1 + Fase 2 + Fase 3) ===\n");
 
     struct TestCase { const char* name; bool (*fn)(); };
     TestCase cases[] = {
-        { "Arena Allocator",               test_arena },
-        { "Text Lexer/Parser",             test_parser },
-        { "Framebuffer & PPM Dump",        test_framebuffer_and_ppm },
-        { "Math 3D (Vec/Mat/Perspective)", test_math3d },
-        { "Scene & Mesh Text Parser",      test_scene_parser },
-        { "Z-Buffer Occlusion",            test_zbuffer_occlusion },
-        { "Multithread Tile Determinism",  test_multithread_determinism }
+        { "Arena Allocator",                 test_arena },
+        { "Text Lexer/Parser",               test_parser },
+        { "Framebuffer & PPM Dump",          test_framebuffer_and_ppm },
+        { "Math 3D (Vec/Mat/Perspective)",   test_math3d },
+        { "Scene & Mesh Text Parser",        test_scene_parser },
+        { "Z-Buffer Occlusion",              test_zbuffer_occlusion },
+        { "Multithread Tile Determinism",    test_multithread_determinism },
+        { "Terrain Streaming & Edits",       test_terrain_streaming_and_edits },
+        { "Sky, Water, Portals & Determin.", test_world_sky_water_portals_determinism },
+        { "Portal Traversal & Exit View",    test_portal_traversal_and_exit_view },
+        { "Editor Save/Load & Text View",    test_editor_save_load_and_text_view }
     };
 
     i32 passed = 0;

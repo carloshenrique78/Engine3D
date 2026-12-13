@@ -1,0 +1,30 @@
+=== TEXT_VIEW (320x180 -> 64x20) ===
+Zona: exterior (0) | Cam: (0.47, 4.40, 5.02) yaw=-1.69 pitch=-0.12
+Chunks: ativos=49 vis=17 culled=32 stream(+49/-0) | Portais vis=1 | Tris: 3471/7380 | Threads: 12
+|===========         ............................................|
+|                ................................................|
+|           ..........................................           |
+|                                                                |
+|                                                                |
+|T                            =======                            |
+|TTTT T TTT  T                                           TTT     |
+|::TTTTTTTT TTTTT       TTTTTTTTTTTTTTTTTTTTTTTT  T    TTTTTTT   |
+|:::::::::::::TTTTT^^^  TTTTTTTTP++++++TTTTTTTTT^^T^^^TTTTTTTTT^^|
+|::::::::::::TTTTTTT:::TTTTTTTTT+++++++TTTTTTTT::^^::TTTTTTTTTTTT|
+|:::::::::::TTTTTTTT::::TTTTTTTT+++++++TTTTTTTT,,,,,,TTTTTTTTTTTT|
+|:::::::::::TTTTTTTTTT,,TTTTTTTT+++++++TTTTTTTT~~~TTTTTTTTTTTTTTT|
+|:::::,::::TTTTTTTTTT,,TTTTTTTTT+++++++TTTTTTTTT~~TTTTTTTTTTTTTTT|
+|,,,,,,,,,,,,,,,TTT,,::::TTTTTTT+++++++TTTTTTTTT,~~~~~TTTTTTTTTTT|
+|,,,,,,,,,,,,,,,T,,,,,:::::::::::::::::::::::::::,,,~~~TTTT~~~~~~|
+|,,,,,,,,,,,,,,,,,,,::::::::::::::::::::::::::::::,,,,,,TTT~~~~~~|
+|~~~~~~~~~~,,,,,,,,,,,,,,,,,::::::^,,,,,,,,,^^:::::,,,,,,~~~~~~~~|
+|~~~~~~~~~~~,,,,,,,,,,,,,,,,,^::::,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~|
+|~~~~~~~~~~~~,,,,,,,,,,,,,,,,,,:::,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~|
+|~~~~~~~~~~~~~~,,,,,,,,,,,,,,,,,^:,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~|
+Legenda: [ ]/. ceu | = nuvem | * sol | ~ agua | ,:^# terreno | T obj | P portal | + interior
+Portal "entrada_santuario" -> "santuario" | dist=11.2m | tela=(172,99) [ENQUADRADO]
+Obj "pine_tree" @ (-5.8, 0.9, -4.0) | dist=11.5m | tela=(80,126)
+Obj "pine_tree" @ (5.8, 1.0, -3.5) | dist=10.6m | tela=(281,137)
+Obj "crystal" @ (3.2, 1.2, -4.6) | dist=10.5m | tela=(223,124)
+Obj "box" @ (0.0, 4.3, -6.7) | dist=11.7m | tela=(172,73)
+Obj "crystal" @ (-3.2, 1.2, -4.6) | dist=10.8m | tela=(122,120)

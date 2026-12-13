@@ -22,6 +22,7 @@ static KeyCode map_vk_to_keycode(WPARAM vk) {
         case VK_SPACE:  return KEY_SPACE;
         case VK_SHIFT:  return KEY_SHIFT;
         case VK_RETURN: return KEY_ENTER;
+        case VK_TAB:    return KEY_TAB;
         case 'W':       return KEY_W;
         case 'A':       return KEY_A;
         case 'S':       return KEY_S;
@@ -30,6 +31,20 @@ static KeyCode map_vk_to_keycode(WPARAM vk) {
         case 'E':       return KEY_E;
         case 'T':       return KEY_T;
         case 'F':       return KEY_F;
+        case 'G':       return KEY_G;
+        case 'V':       return KEY_V;
+        case 'Z':       return KEY_Z;
+        case 'R':       return KEY_R;
+        case '1':       return KEY_1;
+        case '2':       return KEY_2;
+        case '3':       return KEY_3;
+        case '4':       return KEY_4;
+        case '5':       return KEY_5;
+        case '6':       return KEY_6;
+        case VK_OEM_4:  return KEY_LBRACKET;
+        case VK_OEM_6:  return KEY_RBRACKET;
+        case VK_F5:     return KEY_F5;
+        case VK_F9:     return KEY_F9;
         case VK_UP:     return KEY_UP;
         case VK_DOWN:   return KEY_DOWN;
         case VK_LEFT:   return KEY_LEFT;
@@ -52,6 +67,45 @@ static LRESULT CALLBACK win32_wndproc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             if (win) {
                 win->client_width = LOWORD(lParam);
                 win->client_height = HIWORD(lParam);
+            }
+            return 0;
+        }
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_MOUSEMOVE: {
+            if (win && win->active_input) {
+                win->active_input->mouse_x = static_cast<i16>(LOWORD(lParam));
+                win->active_input->mouse_y = static_cast<i16>(HIWORD(lParam));
+            }
+            return 0;
+        }
+        case WM_LBUTTONDOWN:
+        case WM_RBUTTONDOWN:
+        case WM_MBUTTONDOWN: {
+            if (win && win->active_input) {
+                i32 btn = (msg == WM_LBUTTONDOWN) ? 0 : (msg == WM_RBUTTONDOWN ? 1 : 2);
+                win->active_input->mouse_x = static_cast<i16>(LOWORD(lParam));
+                win->active_input->mouse_y = static_cast<i16>(HIWORD(lParam));
+                if (!win->active_input->mouse_down[btn]) {
+                    win->active_input->mouse_pressed[btn] = true;
+                }
+                win->active_input->mouse_down[btn] = true;
+            }
+            return 0;
+        }
+        case WM_LBUTTONUP:
+        case WM_RBUTTONUP:
+        case WM_MBUTTONUP: {
+            if (win && win->active_input) {
+                i32 btn = (msg == WM_LBUTTONUP) ? 0 : (msg == WM_RBUTTONUP ? 1 : 2);
+                win->active_input->mouse_down[btn] = false;
+            }
+            return 0;
+        }
+        case WM_MOUSEWHEEL: {
+            if (win && win->active_input) {
+                i16 delta = static_cast<i16>(HIWORD(wParam));
+                win->active_input->mouse_wheel += delta / WHEEL_DELTA;
             }
             return 0;
         }
@@ -140,6 +194,12 @@ bool platform_poll_events(PlatformWindow* win, InputState* input) {
     for (i32 i = 0; i < KEY_COUNT; ++i) {
         input->pressed[i] = false;
     }
+    for (i32 b = 0; b < 3; ++b) {
+        input->mouse_pressed[b] = false;
+    }
+    input->mouse_wheel = 0;
+    input->window_width = win->client_width > 0 ? win->client_width : 1;
+    input->window_height = win->client_height > 0 ? win->client_height : 1;
     win->active_input = input;
 
     MSG msg{};
@@ -231,4 +291,6 @@ void platform_attach_console() {
             (void)std::freopen("CONOUT$", "w", stderr);
         }
     }
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    std::setvbuf(stderr, nullptr, _IONBF, 0);
 }

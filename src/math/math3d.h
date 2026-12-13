@@ -18,6 +18,11 @@ struct Vec4 {
     f32 x = 0.0f, y = 0.0f, z = 0.0f, w = 1.0f;
 };
 
+struct AABB {
+    Vec3 min{};
+    Vec3 max{};
+};
+
 // Matriz 4x4 column-major (m[col][row])
 struct Mat4 {
     f32 m[4][4]{};
@@ -34,6 +39,8 @@ inline f32 lerpf(f32 a, f32 b, f32 t) {
 inline Vec3 vec3_add(Vec3 a, Vec3 b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
 inline Vec3 vec3_sub(Vec3 a, Vec3 b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
 inline Vec3 vec3_mul(Vec3 a, f32 s)  { return { a.x * s, a.y * s, a.z * s }; }
+inline Vec3 vec3_min(Vec3 a, Vec3 b) { return { a.x < b.x ? a.x : b.x, a.y < b.y ? a.y : b.y, a.z < b.z ? a.z : b.z }; }
+inline Vec3 vec3_max(Vec3 a, Vec3 b) { return { a.x > b.x ? a.x : b.x, a.y > b.y ? a.y : b.y, a.z > b.z ? a.z : b.z }; }
 
 inline f32 vec3_dot(Vec3 a, Vec3 b) {
     return a.x * b.x + a.y * b.y + a.z * b.z;
@@ -176,4 +183,19 @@ inline Mat4 mat4_perspective(f32 fov_y_rad, f32 aspect, f32 z_near, f32 z_far) {
     res.m[2][3] = -1.0f;
     res.m[3][2] = b;
     return res;
+}
+
+// Calcula vetores forward, right e up da camera a partir de yaw e pitch
+inline void camera_basis(f32 yaw, f32 pitch, Vec3* out_forward, Vec3* out_right, Vec3* out_up) {
+    f32 cp = std::cos(pitch);
+    Vec3 f = vec3_normalize({
+        std::cos(yaw) * cp,
+        std::sin(pitch),
+        std::sin(yaw) * cp
+    });
+    Vec3 r = vec3_normalize(vec3_cross(f, { 0.0f, 1.0f, 0.0f }));
+    Vec3 u = vec3_cross(r, f);
+    if (out_forward) *out_forward = f;
+    if (out_right)   *out_right = r;
+    if (out_up)      *out_up = u;
 }

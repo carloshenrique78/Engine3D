@@ -1,0 +1,166 @@
+# Mundo de demonstracao - Fase 3 (Terreno em chunks, Ceu, Agua, Portais e Editor)
+
+camera {
+    pos 1.8 4.4 13.5
+    target -0.6 2.1 -6.0
+    fov 60.0
+    near 0.2
+    far 95.0
+}
+
+terrain {
+    seed 1337
+    chunk_quads 12
+    quad_size 2.0
+    stream_radius 3
+    height_scale 13.5
+    water_level 0.0
+    has_water 1
+    water_shallow 56 178 198
+    water_deep 20 70 128
+    water_alpha 0.72
+}
+
+mesh crystal {
+    vertices [
+         0.0  2.2  0.0
+        -0.8  0.9  0.8
+         0.8  0.9  0.8
+         0.8  0.9 -0.8
+        -0.8  0.9 -0.8
+         0.0  0.0  0.0
+    ]
+    faces [
+        0 1 2  90 215 245
+        0 2 3  230 250 255
+        0 3 4  50 155 200
+        0 4 1  195 240 255
+        5 2 1  45 130 175
+        5 3 2  35 110 155
+        5 4 3  30 95  140
+        5 1 4  40 120 165
+    ]
+}
+
+mesh pine_tree {
+    vertices [
+        -0.22 0.0  0.22
+         0.22 0.0  0.22
+         0.22 0.0 -0.22
+        -0.22 0.0 -0.22
+        -0.18 1.2  0.18
+         0.18 1.2  0.18
+         0.18 1.2 -0.18
+        -0.18 1.2 -0.18
+         0.0  2.6  0.0
+        -1.1  1.0  1.1
+         1.1  1.0  1.1
+         1.1  1.0 -1.1
+        -1.1  1.0 -1.1
+         0.0  3.6  0.0
+        -0.75 2.0  0.75
+         0.75 2.0  0.75
+         0.75 2.0 -0.75
+        -0.75 2.0 -0.75
+    ]
+    faces [
+        0 1 5  115 78 48
+        0 5 4  115 78 48
+        1 2 6  95  62 38
+        1 6 5  95  62 38
+        2 3 7  85  55 34
+        2 7 6  85  55 34
+        3 0 4  105 70 42
+        3 4 7  105 70 42
+        8 9  10  52 132 64
+        8 10 11  42 112 54
+        8 11 12  36 98  48
+        8 12 9   46 122 58
+        13 14 15  68 156 76
+        13 15 16  56 136 66
+        13 16 17  48 120 58
+        13 17 14  62 146 70
+    ]
+}
+
+zone "exterior" {
+    environment {
+        sky_dome 1
+        sky_color 65 135 215
+        horizon_color 185 215 240
+        fog_color 170 202 228
+        fog_start 24.0
+        fog_end 82.0
+        sun_dir -0.45 -0.45 -0.77
+        sun_color 255 244 218
+        ambient 0.28
+    }
+
+    # Fachada de pedra do Santuario no plato (0, 1.0, -6.0)
+    object { mesh "box" pos -2.4 2.5 -6.6 scale 2.4 3.2 2.4 color 150 146 138 }
+    object { mesh "box" pos  2.4 2.5 -6.6 scale 2.4 3.2 2.4 color 150 146 138 }
+    object { mesh "box" pos  0.0 2.5 -7.9 scale 7.2 3.2 0.7 color 132 128 122 }
+    object { mesh "box" pos  0.0 4.3 -6.7 scale 7.6 0.5 3.2 color 118 112 106 }
+
+    # Marcos de entrada do santuario
+    object { mesh "crystal" pos -3.2 1.2 -4.6 scale 0.65 0.65 0.65 color 255 255 255 spin_y 0.9 }
+    object { mesh "crystal" pos  3.2 1.2 -4.6 scale 0.65 0.65 0.65 color 255 255 255 spin_y -0.9 }
+    object { mesh "pine_tree" pos -5.8 0.9 -4.0 scale 1.1 1.1 1.1 color 255 255 255 }
+    object { mesh "pine_tree" pos  5.8 1.0 -3.5 scale 1.2 1.2 1.2 color 255 255 255 }
+
+    portal "entrada_santuario" {
+        pos 0.0 1.0 -6.0
+        yaw 1.5708
+        size 1.2 2.9
+        frame_color 195 168 110
+        target_zone "santuario"
+        target_pos 0.0 0.0 6.0
+        target_yaw -1.5708
+    }
+}
+
+zone "santuario" {
+    environment {
+        sky_dome 0
+        sky_color 18 14 22
+        horizon_color 22 18 26
+        fog_color 24 18 28
+        fog_start 8.0
+        fog_end 32.0
+        sun_dir 0.2 -0.9 0.3
+        sun_color 255 215 160
+        ambient 0.42
+    }
+
+    # Chao e teto do santuario interior
+    object { mesh "box" pos 0.0 -0.25 -1.0 scale 12.0 0.5 14.5 color 82 78 86 }
+    object { mesh "box" pos 0.0  4.45 -1.0 scale 12.0 0.5 14.5 color 62 58 68 }
+
+    # Paredes laterais e fundo
+    object { mesh "box" pos -6.0 2.1 -1.0 scale 0.6 4.4 14.5 color 104 96 92 }
+    object { mesh "box" pos  6.0 2.1 -1.0 scale 0.6 4.4 14.5 color 104 96 92 }
+    object { mesh "box" pos  0.0 2.1 -8.2 scale 12.0 4.4 0.6 color 112 104 98 }
+
+    # Parede frontal ao redor da saida (z = 6.0)
+    object { mesh "box" pos -3.6 2.1 6.0 scale 4.8 4.4 0.6 color 104 96 92 }
+    object { mesh "box" pos  3.6 2.1 6.0 scale 4.8 4.4 0.6 color 104 96 92 }
+    object { mesh "box" pos  0.0 3.6 6.0 scale 2.6 1.4 0.6 color 104 96 92 }
+
+    # Pilares internos e altar com cristal giratorio
+    object { mesh "box" pos -3.4 2.1  1.0 scale 0.8 4.2 0.8 color 142 132 122 }
+    object { mesh "box" pos  3.4 2.1  1.0 scale 0.8 4.2 0.8 color 142 132 122 }
+    object { mesh "box" pos -3.4 2.1 -4.0 scale 0.8 4.2 0.8 color 142 132 122 }
+    object { mesh "box" pos  3.4 2.1 -4.0 scale 0.8 4.2 0.8 color 142 132 122 }
+    object { mesh "box" pos  0.0 0.35 -3.5 scale 2.2 0.7 2.2 color 156 146 134 }
+    object { mesh "crystal" pos 0.0 0.75 -3.5 scale 1.25 1.25 1.25 color 255 255 255 spin_y 1.1 }
+
+    portal "saida_exterior" {
+        pos 0.0 0.0 6.0
+        yaw -1.5708
+        size 1.2 2.9
+        frame_color 195 168 110
+        target_zone "exterior"
+        target_pos 0.0 1.0 -6.0
+        target_yaw 1.5708
+    }
+}

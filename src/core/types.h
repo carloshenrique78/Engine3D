@@ -109,3 +109,13 @@ inline Str file_read_all(Arena* a, const char* path) {
     buf[read_bytes] = '\0';
     return Str{ buf, read_bytes };
 }
+
+// Escreve um buffer inteiro em arquivo
+inline bool file_write_all(const char* path, const char* data, size_t len) {
+    if (!path || (!data && len > 0)) return false;
+    FILE* f = std::fopen(path, "wb");
+    if (!f) return false;
+    size_t written = len > 0 ? std::fwrite(data, 1, len, f) : 0;
+    std::fclose(f);
+    return written == len;
+}
