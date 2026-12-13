@@ -88,32 +88,21 @@ int main(int argc, char** argv) {
         if (std::strcmp(argv[i], "--headless") == 0) headless = true;
     }
 
+    if (run_tests || headless) {
+        platform_attach_console();
+    }
+
     if (run_tests) {
         return run_all_tests();
     }
 
     platform_time_init();
-
-    // Trecho sugerido no main.cpp antes de carregar config.txt e scene_demo.txt:
-    const char* cfg_path = "assets/config.txt";
-    const char* scene_path = "assets/scene_demo.txt";
-
-    FILE* check = std::fopen(scene_path, "rb");
-    if (!check) {
-        FILE* check_parent = std::fopen("../assets/scene_demo.txt", "rb");
-        if (check_parent) {
-            std::fclose(check_parent);
-            cfg_path = "../assets/config.txt";
-            scene_path = "../assets/scene_demo.txt";
-        }
-    } else {
-        std::fclose(check);
-    }
+    platform_init_working_dir();
 
     // 16 MB de memoria permanente para cena, malhas, Z-buffer e tiles
     Arena perm_arena = arena_create(16 * 1024 * 1024);
     EngineConfig cfg{};
-    load_engine_config(&perm_arena, cfg_path, &cfg);
+    load_engine_config(&perm_arena, "assets/config.txt", &cfg);
 
     Scene scene{};
     if (!scene_load_from_file(&perm_arena, "assets/scene_demo.txt", &scene)) {

@@ -84,3 +84,7 @@ void platform_set_title(PlatformWindow* win, const char* title);
 void platform_time_init();
 f64  platform_time_seconds();
 void platform_sleep_ms(u32 ms);
+
+void platform_init_working_dir();
+void platform_show_error(const char* title, const char* message);
+void platform_attach_console();

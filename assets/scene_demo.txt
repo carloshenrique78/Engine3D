@@ -1,4 +1,5 @@
-# Cena 3D de demonstracao - Fase 2 (Renderer 3D)
+# Cena 3D de demonstracao - Fase 2 (Renderer 3D), em faces[] no mesh crystal os elementos
+# com 255 são os que alterei manualmente no losangulo giratório
 environment {
     sky_color 105 160 220
     fog_color 155 185 215
@@ -29,9 +30,9 @@ mesh crystal {
     ]
     faces [
         0 1 2  90 215 245
-        0 2 3  65 185 225
+        0 2 3  255 255 255
         0 3 4  50 155 200
-        0 4 1  75 200 235
+        0 4 1  255 255 255 
         5 2 1  45 130 175
         5 3 2  35 110 155
         5 4 3  30 95  140
@@ -173,7 +174,7 @@ object {
 
 object {
     mesh "pine_tree"
-    pos 0.5 0.0 -22.0
+    pos 0.5 0.0 -12.0
     rot 0.0 1.8 0.0
     scale 1.8 1.8 1.8
     color 255 255 255
@@ -181,7 +182,7 @@ object {
 
 object {
     mesh "pine_tree"
-    pos -10.0 0.0 -28.0
+    pos -10.0 0.0 -14.0
     rot 0.0 0.2 0.0
     scale 2.0 2.0 2.0
     color 255 255 255

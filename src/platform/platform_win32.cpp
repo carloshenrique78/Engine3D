@@ -198,3 +198,37 @@ f64 platform_time_seconds() {
 void platform_sleep_ms(u32 ms) {
     if (ms > 0) Sleep(ms);
 }
+
+void platform_init_working_dir() {
+    char exe_path[MAX_PATH]{};
+    DWORD len = GetModuleFileNameA(nullptr, exe_path, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH) return;
+
+    // Remove o nome do executavel (ex: ...\engine3d\build\engine3d.exe -> ...\engine3d\build)
+    for (i32 i = static_cast<i32>(len) - 1; i >= 0; --i) {
+        if (exe_path[i] == '\\' || exe_path[i] == '/') {
+            exe_path[i] = '\0';
+            break;
+        }
+    }
+    SetCurrentDirectoryA(exe_path);
+
+    // Se assets/ estiver um nivel acima (pasta raiz engine3d), sobe para ela
+    DWORD attr = GetFileAttributesA("assets");
+    if (attr == INVALID_FILE_ATTRIBUTES) {
+        SetCurrentDirectoryA("..");
+    }
+}
+
+void platform_show_error(const char* title, const char* message) {
+    MessageBoxA(nullptr, message, title, MB_OK | MB_ICONERROR);
+}
+void platform_attach_console() {
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (out == nullptr || out == INVALID_HANDLE_VALUE || GetFileType(out) == FILE_TYPE_UNKNOWN) {
+        if (AttachConsole(ATTACH_PARENT_PROCESS)) {
+            (void)std::freopen("CONOUT$", "w", stdout);
+            (void)std::freopen("CONOUT$", "w", stderr);
+        }
+    }
+}
