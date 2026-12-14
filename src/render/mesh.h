@@ -15,7 +15,8 @@ enum PixelTag : u8 {
     TAG_OBJECT,
     TAG_PORTAL,
     TAG_INTERIOR,
-    TAG_GIZMO
+    TAG_GIZMO,
+    TAG_CHARACTER
 };
 
 struct ColorRGB {
@@ -35,6 +36,8 @@ struct Mesh {
     u32 vertex_count = 0;
     TriFace* faces = nullptr;
     u32 face_count = 0;
+    Vec3 bounds_min{ -0.5f, -0.5f, -0.5f };
+    Vec3 bounds_max{  0.5f,  0.5f,  0.5f };
 };
 
 struct SceneObject {
@@ -44,6 +47,7 @@ struct SceneObject {
     Vec3 scale{ 1.0f, 1.0f, 1.0f };
     ColorRGB tint{ 255, 255, 255 };
     f32 spin_y = 0.0f;
+    bool solid = true;
 };
 
 struct Environment {
@@ -83,6 +87,7 @@ struct Scene {
 Mesh mesh_create_box(Arena* arena, const char* name);
 Mesh mesh_create_ground_grid(Arena* arena, const char* name, i32 tiles_per_side);
 Mesh mesh_create_rock(Arena* arena, const char* name);
+void mesh_recompute_bounds(Mesh* m);
 void register_builtin_meshes(Arena* arena, Mesh* meshes, u32* mesh_count, u32 max_meshes);
 const Mesh* find_mesh_by_name(const Mesh* meshes, u32 count, Str name);
 

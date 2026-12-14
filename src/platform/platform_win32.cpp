@@ -13,6 +13,9 @@ struct PlatformWindow {
     i32 client_width = 0;
     i32 client_height = 0;
     bool should_quit = false;
+    bool has_prev_mouse = false;
+    i32 prev_mouse_x = 0;
+    i32 prev_mouse_y = 0;
     InputState* active_input = nullptr;
 };
 
@@ -32,6 +35,7 @@ static KeyCode map_vk_to_keycode(WPARAM vk) {
         case 'T':       return KEY_T;
         case 'F':       return KEY_F;
         case 'G':       return KEY_G;
+        case 'C':       return KEY_C;
         case 'V':       return KEY_V;
         case 'Z':       return KEY_Z;
         case 'R':       return KEY_R;
@@ -198,6 +202,8 @@ bool platform_poll_events(PlatformWindow* win, InputState* input) {
         input->mouse_pressed[b] = false;
     }
     input->mouse_wheel = 0;
+    input->mouse_dx = 0;
+    input->mouse_dy = 0;
     input->window_width = win->client_width > 0 ? win->client_width : 1;
     input->window_height = win->client_height > 0 ? win->client_height : 1;
     win->active_input = input;
@@ -210,6 +216,16 @@ bool platform_poll_events(PlatformWindow* win, InputState* input) {
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
     }
+
+    if (win->has_prev_mouse) {
+        input->mouse_dx = input->mouse_x - win->prev_mouse_x;
+        input->mouse_dy = input->mouse_y - win->prev_mouse_y;
+    } else if (input->mouse_x != 0 || input->mouse_y != 0) {
+        win->has_prev_mouse = true;
+    }
+    win->prev_mouse_x = input->mouse_x;
+    win->prev_mouse_y = input->mouse_y;
+
     return !win->should_quit;
 }
 

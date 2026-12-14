@@ -63,6 +63,7 @@ enum KeyCode : u8 {
     KEY_T,
     KEY_F,
     KEY_G,
+    KEY_C,
     KEY_V,
     KEY_Z,
     KEY_R,
@@ -88,6 +89,8 @@ struct InputState {
     bool pressed[KEY_COUNT]{};
     i32 mouse_x = 0;
     i32 mouse_y = 0;
+    i32 mouse_dx = 0;
+    i32 mouse_dy = 0;
     i32 window_width = 1;
     i32 window_height = 1;
     i32 mouse_wheel = 0;
