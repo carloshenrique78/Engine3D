@@ -8,7 +8,8 @@
 #include "world/terrain.h"
 #include "world/world.h"
 #include "world/editor.h"
-
+#include "game/character.h"
+#include "render/hud.h"
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -16,7 +17,7 @@
 i32 run_all_tests();
 
 struct EngineConfig {
-    char title[128] = "Engine3D - Fase 3 (Mundo)";
+    char title[128] = "Engine3D - Fase 4 (Personagem)";
     i32 window_width = 1280;
     i32 window_height = 720;
     i32 internal_width = 320;
@@ -84,6 +85,30 @@ static void update_free_camera(Camera* cam, const InputState& in, f32 dt) {
     if (in.down[KEY_Q] || in.down[KEY_SHIFT]) cam->pos.y -= move_speed * dt;
 }
 
+static void render_character_overlay_pass(
+    const Character* ch,
+    const World* world,
+    Renderer3D* renderer,
+    Framebuffer* fb,
+    bool enable_fog,
+    bool use_multithread
+) {
+    if (!ch || !world || !renderer || !fb) return;
+    if (ch->zone != world->active_zone) return;
+    if (world->active_zone < 0 || world->active_zone >= static_cast<i32>(world->zone_count)) return;
+
+    RenderPassConfig pass{};
+    pass.env = world->zones[world->active_zone].env;
+    pass.camera = world->camera;
+    pass.enable_fog = enable_fog;
+    pass.clear_frame = false;
+    pass.required_stencil = 0;
+
+    renderer_begin_pass(renderer, fb, pass);
+    character_render(ch, renderer);
+    renderer_end_pass(renderer, use_multithread);
+}
+
 int main(int argc, char** argv) {
     bool run_tests = false;
     bool headless = false;
@@ -104,7 +129,7 @@ int main(int argc, char** argv) {
         return run_all_tests();
     }
 
-    // 32 MB de memoria permanente para mundo, chunks de terreno, interiores, Z-buffer, stencil e tiles
+    // 32 MB de memoria permanente para mundo, personagem, Z-buffer, stencil e tiles
     Arena perm_arena = arena_create(32 * 1024 * 1024);
     if (!perm_arena.base) return 1;
 
@@ -114,10 +139,23 @@ int main(int argc, char** argv) {
     const char* world_path = "assets/world_phase3.txt";
     World world{};
     if (!world_load_from_file(&perm_arena, world_path, &world)) {
+        if (!headless) platform_show_error("Engine3D - Erro", "Falha ao carregar 'assets/world_phase3.txt'.");
         std::printf("[ERRO] Falha ao carregar '%s'.\n", world_path);
         arena_destroy(&perm_arena);
         return 1;
     }
+
+    Character hero{};
+    SpringArmCamera spring_cam{};
+    if (!character_load_from_file(&perm_arena, "assets/character_hero.txt", &hero, &spring_cam)) {
+        if (!headless) platform_show_error("Engine3D - Erro", "Falha ao carregar 'assets/character_hero.txt'.");
+        std::printf("[ERRO] Falha ao carregar 'assets/character_hero.txt'.\n");
+        arena_destroy(&perm_arena);
+        return 1;
+    }
+
+    // Posiciona o heroi no plato em frente ao Santuario olhando para -Z
+    character_spawn(&hero, &spring_cam, &world, { 0.0f, 1.5f, 2.5f }, -PI32 * 0.5f);
 
     EditorState editor{};
     editor_init(&perm_arena, &editor, world_path);
@@ -133,17 +171,21 @@ int main(int argc, char** argv) {
     char* text_buf = arena_push_array<char>(&perm_arena, 16384);
 
     if (headless) {
-        std::printf("[HEADLESS] Renderizando Mundo Fase 3 (%dx%d) usando %u threads...\n",
+        std::printf("[HEADLESS] Renderizando Fase 4 - Personagem 3a Pessoa (%dx%d) usando %u threads...\n",
                     fb.width, fb.height, renderer_thread_count(renderer));
 
         const u32 frames_to_run = 60;
         f64 t0 = platform_time_seconds();
         WorldRenderStats last_stats{};
+        InputState sim_input{};
 
         for (u32 f = 0; f < frames_to_run; ++f) {
-            Vec3 prev = world.camera.pos;
-            world_update(&world, prev, 1.0f / 60.0f);
+            // Simula 30 frames de caminhada para frente e 30 frames parado
+            sim_input.down[KEY_W] = (f < 30);
+            character_update(&hero, &world, &spring_cam, sim_input, 1.0f / 60.0f);
+            world_update(&world, world.camera.pos, 1.0f / 60.0f);
             last_stats = world_render(&world, renderer, &fb, true, true);
+            render_character_overlay_pass(&hero, &world, renderer, &fb, true, true);
         }
 
         f64 elapsed = platform_time_seconds() - t0;
@@ -151,18 +193,15 @@ int main(int argc, char** argv) {
         const char* out_txt = "build/headless_frame.txt";
         bool ok_ppm = fb_save_ppm(&fb, out_ppm);
 
-        size_t tlen = text_view_render_world(renderer, &fb, &world, last_stats, text_buf, 16384);
+        size_t tlen = text_view_render_world(renderer, &fb, &world, last_stats, text_buf, 16384, &hero, &spring_cam);
         bool ok_txt = file_write_all(out_txt, text_buf, tlen);
 
-        std::printf("[HEADLESS] %u frames em %.3f ms (%.1f FPS teorico) | Chunks vis: %u/%u | Portais vis: %u | Tris: %u/%u\n",
+        std::printf("[HEADLESS] %u frames em %.3f ms (%.1f FPS teorico) | Heroi=(%.2f, %.2f, %.2f) | SpringArm=%.2fm\n",
                     frames_to_run,
                     elapsed * 1000.0,
                     frames_to_run / (elapsed > 0.0 ? elapsed : 1e-6),
-                    last_stats.chunks_visible,
-                    world.terrain.stats.chunks_active,
-                    last_stats.portals_visible,
-                    last_stats.render.triangles_drawn,
-                    last_stats.render.triangles_submitted);
+                    hero.pos.x, hero.pos.y, hero.pos.z,
+                    spring_cam.current_dist);
         std::printf("[HEADLESS] PPM: '%s' (%s) | Espelho Textual: '%s' (%s)\n",
                     out_ppm, ok_ppm ? "OK" : "FALHA",
                     out_txt, ok_txt ? "OK" : "FALHA");
@@ -182,84 +221,96 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    InputState input{};
-    bool use_multithread = true;
-    bool enable_fog = true;
-    f64 target_dt = 1.0 / static_cast<f64>(cfg.target_fps);
+InputState input{};
+bool use_multithread = true;
+bool enable_fog = true;
+HudState hud{};
+hud.visible = true;
+hud.fps = static_cast<f32>(cfg.target_fps);
+hud.free_cam_mode = false;
 
-    f64 last_time = platform_time_seconds();
-    f64 fps_timer = last_time;
-    u32 fps_counter = 0;
+f64 target_dt = 1.0 / static_cast<f64>(cfg.target_fps);
+f64 last_time = platform_time_seconds();
+f64 fps_timer = last_time;
+u32 fps_counter = 0;
 
-    // Arena dedicada para recarga de mundo (F9) sem vazar memoria na arena de renderer/fb
     Arena world_arena = arena_create(16 * 1024 * 1024);
 
-    while (platform_poll_events(win, &input)) {
-        f64 now = platform_time_seconds();
-        f32 dt = static_cast<f32>(now - last_time);
-        if (dt > 0.05f) dt = 0.05f;
-        last_time = now;
+while (platform_poll_events(win, &input)) {
+    f64 now = platform_time_seconds();
+    f32 dt = static_cast<f32>(now - last_time);
+    if (dt > 0.05f) dt = 0.05f;
+    last_time = now;
 
-        if (input.pressed[KEY_ESCAPE]) break;
-        if (input.pressed[KEY_T]) use_multithread = !use_multithread;
-        if (input.pressed[KEY_F]) enable_fog = !enable_fog;
-
-        Vec3 prev_cam = world.camera.pos;
-        update_free_camera(&world.camera, input, dt);
-
-        bool reload_world = input.pressed[KEY_R];
-        bool editor_reload = false;
-        editor_update(&editor, &world, input, fb.width, fb.height, dt, &editor_reload);
-
-        if (reload_world || editor_reload) {
-            arena_reset(&world_arena);
-            World reloaded{};
-            if (world_load_from_file(&world_arena, world_path, &reloaded)) {
-                world = reloaded;
-                editor_init(&world_arena, &editor, world_path);
-                editor_set_status(&editor, "MUNDO RECARREGADO DO TEXTO", 2.0f);
+    if (input.pressed[KEY_ESCAPE]) break;
+    if (input.pressed[KEY_T]) hud.visible = !hud.visible;
+    if (input.pressed[KEY_F]) enable_fog = !enable_fog;
+    if (input.pressed[KEY_C] && !editor.active) {
+        hud.free_cam_mode = !hud.free_cam_mode;
+        if (!hud.free_cam_mode) {
+            if (hero.zone != world.active_zone) {
+                hero.zone = world.active_zone;
+                character_spawn(&hero, &spring_cam, &world, world.camera.pos, world.camera.yaw);
+            } else {
+                spring_cam.yaw = world.camera.yaw;
+                spring_arm_update(&spring_cam, &hero, &world, nullptr, 0.0f);
             }
-        } else {
-            world_update(&world, prev_cam, dt);
-        }
-
-        WorldRenderStats stats = world_render(&world, renderer, &fb, enable_fog, use_multithread);
-
-        if (input.pressed[KEY_V] && text_buf) {
-            platform_attach_console();
-            size_t tlen = text_view_render_world(renderer, &fb, &world, stats, text_buf, 16384);
-            file_write_all("build/live_text_view.txt", text_buf, tlen);
-            std::printf("\n%s", text_buf);
-            editor_set_status(&editor, "TEXTO ESPELHO SALVO EM build/live_text_view.txt", 2.5f);
-        }
-
-        editor_draw_overlay(&editor, &world, renderer, &fb);
-        platform_present_framebuffer(win, &fb);
-
-        fps_counter++;
-        f64 after_present = platform_time_seconds();
-        if (after_present - fps_timer >= 0.4) {
-            f64 fps = static_cast<f64>(fps_counter) / (after_present - fps_timer);
-            const char* zname = (world.active_zone >= 0 && world.active_zone < static_cast<i32>(world.zone_count))
-                ? world.zones[world.active_zone].name : "?";
-            char title_buf[240];
-            std::snprintf(title_buf, sizeof(title_buf),
-                          "Engine3D F3 | Zona:%s | FPS:%.1f | Chunks:%u/%u | Portais:%u | Tris:%u | [TAB]Editor [V]Texto [T]MT:%u [F]Fog:%s",
-                          zname, fps, stats.chunks_visible, world.terrain.stats.chunks_active,
-                          stats.portals_visible, stats.render.triangles_drawn,
-                          stats.render.threads_used, enable_fog ? "ON" : "OFF");
-            platform_set_title(win, title_buf);
-            fps_timer = after_present;
-            fps_counter = 0;
-        }
-
-        f64 work_time = platform_time_seconds() - now;
-        if (work_time < target_dt) {
-            u32 sleep_ms = static_cast<u32>((target_dt - work_time) * 1000.0);
-            if (sleep_ms > 0) platform_sleep_ms(sleep_ms);
         }
     }
 
+    bool reload_world = input.pressed[KEY_R];
+    bool editor_reload = false;
+    editor_update(&editor, &world, input, fb.width, fb.height, dt, &editor_reload);
+
+    if (reload_world || editor_reload) {
+        arena_reset(&world_arena);
+        World reloaded{};
+        if (world_load_from_file(&world_arena, world_path, &reloaded)) {
+            world = reloaded;
+            editor_init(&world_arena, &editor, world_path);
+            character_spawn(&hero, &spring_cam, &world, { 0.0f, 1.5f, 2.5f }, -PI32 * 0.5f);
+            editor_set_status(&editor, "MUNDO RECARREGADO DO TEXTO", 2.0f);
+        }
+    } else if (editor.active || hud.free_cam_mode) {
+        Vec3 prev_cam = world.camera.pos;
+        update_free_camera(&world.camera, input, dt);
+        character_update_animation(&hero, dt);
+        world_update(&world, prev_cam, dt);
+    } else {
+        character_update(&hero, &world, &spring_cam, input, dt);
+        world_update(&world, world.camera.pos, dt);
+    }
+
+    WorldRenderStats stats = world_render(&world, renderer, &fb, enable_fog, use_multithread);
+    render_character_overlay_pass(&hero, &world, renderer, &fb, enable_fog, use_multithread);
+
+    if (input.pressed[KEY_V] && text_buf) {
+        platform_attach_console();
+        size_t tlen = text_view_render_world(renderer, &fb, &world, stats, text_buf, 16384, &hero, &spring_cam);
+        file_write_all("build/live_text_view.txt", text_buf, tlen);
+        std::printf("\n%s", text_buf);
+        editor_set_status(&editor, "TEXTO ESPELHO SALVO EM build/live_text_view.txt", 2.5f);
+    }
+
+    editor_draw_overlay(&editor, &world, renderer, &fb);
+    hud_draw(&hud, &world, &hero, &spring_cam, &editor, &fb);
+    platform_present_framebuffer(win, &fb);
+
+    fps_counter++;
+    f64 after_present = platform_time_seconds();
+    if (after_present - fps_timer >= 0.25) {
+        hud.fps = static_cast<f32>(static_cast<f64>(fps_counter) / (after_present - fps_timer));
+        fps_timer = after_present;
+        fps_counter = 0;
+    }
+
+    f64 work_time = platform_time_seconds() - now;
+    if (work_time < target_dt) {
+        u32 sleep_ms = static_cast<u32>((target_dt - work_time) * 1000.0);
+        if (sleep_ms > 0) platform_sleep_ms(sleep_ms);
+    }
+}
+    
     arena_destroy(&world_arena);
     platform_window_destroy(win);
     renderer_destroy(renderer);

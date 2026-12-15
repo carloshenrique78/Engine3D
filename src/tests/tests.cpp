@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cmath>
 #include <cstring>
+#include "../game/character.h"
 
 #define TEST_ASSERT(cond) do { \
     if (!(cond)) { \
@@ -361,8 +362,129 @@ static bool test_editor_save_load_and_text_view() {
     return true;
 }
 
+// === Testes da Fase 4 (Personagem, Caminhada Procedural, Colisao e Spring-Arm) ===
+
+static bool test_character_text_model_hierarchy() {
+    Arena a = arena_create(2 * 1024 * 1024);
+    Character ch{};
+    SpringArmCamera cam{};
+    TEST_ASSERT(character_load_from_file(&a, "assets/character_hero.txt", &ch, &cam));
+    TEST_ASSERT(ch.part_count == 6);
+    TEST_ASSERT(ch.idx_torso >= 0 && ch.idx_head >= 0);
+    TEST_ASSERT(ch.idx_arm_l >= 0 && ch.idx_arm_r >= 0);
+    TEST_ASSERT(ch.idx_leg_l >= 0 && ch.idx_leg_r >= 0);
+    TEST_ASSERT(ch.parts[ch.idx_head].parent_idx == ch.idx_torso);
+    TEST_ASSERT(ch.parts[ch.idx_leg_l].parent_idx == -1);
+    TEST_ASSERT(cam.ideal_dist > cam.min_dist);
+
+    arena_destroy(&a);
+    return true;
+}
+
+static bool test_character_procedural_walk() {
+    Arena a = arena_create(2 * 1024 * 1024);
+    Character ch{};
+    SpringArmCamera cam{};
+    TEST_ASSERT(character_load_from_file(&a, "assets/character_hero.txt", &ch, &cam));
+
+    ch.grounded = true;
+    ch.vel = { 0.0f, 0.0f, -4.5f };
+
+    // Avanca varios passos da simulacao de animacao
+    for (i32 i = 0; i < 15; ++i) {
+        character_update_animation(&ch, 1.0f / 60.0f);
+    }
+
+    TEST_ASSERT(ch.state == CHAR_STATE_WALK);
+    f32 leg_l_rx = ch.parts[ch.idx_leg_l].anim_rot.x;
+    f32 leg_r_rx = ch.parts[ch.idx_leg_r].anim_rot.x;
+    f32 arm_l_rx = ch.parts[ch.idx_arm_l].anim_rot.x;
+    f32 arm_r_rx = ch.parts[ch.idx_arm_r].anim_rot.x;
+
+    // Pernas oscilam em oposicao e bracos oscilam em contra-fase com as pernas
+    TEST_ASSERT(std::fabs(leg_l_rx) > 0.1f);
+    TEST_ASSERT(std::fabs(leg_l_rx + leg_r_rx) < 1e-4f);
+    TEST_ASSERT((leg_l_rx * arm_l_rx) < 0.0f);
+    TEST_ASSERT(std::fabs(arm_l_rx + arm_r_rx) < 1e-4f);
+
+    arena_destroy(&a);
+    return true;
+}
+
+static bool test_character_collision_and_portal() {
+    Arena a = arena_create(16 * 1024 * 1024);
+    World w{};
+    TEST_ASSERT(world_load_from_file(&a, "assets/world_phase3.txt", &w));
+
+    Character ch{};
+    SpringArmCamera cam{};
+    TEST_ASSERT(character_load_from_file(&a, "assets/character_hero.txt", &ch, &cam));
+
+    // 1. Testa queda por gravidade ate repousar exatamente no solo
+    character_spawn(&ch, &cam, &w, { 0.0f, 6.0f, 2.5f }, -PI32 * 0.5f);
+    ch.grounded = false;
+    InputState empty_in{};
+    for (i32 i = 0; i < 90; ++i) {
+        character_update(&ch, &w, &cam, empty_in, 1.0f / 60.0f);
+    }
+    f32 ground_y = terrain_sample_height(&w.terrain, 0.0f, 2.5f);
+    TEST_ASSERT(ch.grounded);
+    TEST_ASSERT(std::fabs(ch.pos.y - ground_y) < 0.05f);
+
+    // 2. Testa colisao horizontal contra parede solida da fachada do Santuario (x=-2.4, z=-6.6)
+    ch.pos = { -2.4f, 1.2f, -4.5f };
+    ch.yaw = -PI32 * 0.5f;
+    cam.yaw = -PI32 * 0.5f;
+    InputState walk_in{};
+    walk_in.down[KEY_W] = true;
+    for (i32 i = 0; i < 60; ++i) {
+        character_update(&ch, &w, &cam, walk_in, 1.0f / 60.0f);
+    }
+    // A parede esta em z = -5.4 (-6.6 + 1.2); com raio 0.35 o heroi nao pode passar de z = -5.05
+    TEST_ASSERT(ch.pos.z >= -5.10f);
+
+    // 3. Testa travessia do vao da porta ("entrada_santuario" em x=0, z=-6.0)
+    ch.pos = { 0.0f, 1.0f, -5.2f };
+    ch.vel = Vec3{};
+    for (i32 i = 0; i < 30; ++i) {
+        character_update(&ch, &w, &cam, walk_in, 1.0f / 60.0f);
+    }
+    TEST_ASSERT(ch.zone == 1 && w.active_zone == 1);
+
+    arena_destroy(&a);
+    return true;
+}
+
+static bool test_spring_arm_wall_avoidance() {
+    Arena a = arena_create(16 * 1024 * 1024);
+    World w{};
+    TEST_ASSERT(world_load_from_file(&a, "assets/world_phase3.txt", &w));
+
+    Character ch{};
+    SpringArmCamera cam{};
+    TEST_ASSERT(character_load_from_file(&a, "assets/character_hero.txt", &ch, &cam));
+
+    // Entra no santuario e coloca o heroi de costas bem perto da parede frontal (z=6.0), olhando para -Z
+    ch.zone = 1;
+    w.active_zone = 1;
+    ch.pos = { -3.5f, 0.0f, 4.8f };
+    ch.yaw = -PI32 * 0.5f;
+    cam.yaw = -PI32 * 0.5f;
+    cam.pitch = 0.0f;
+    cam.current_dist = cam.ideal_dist;
+
+    spring_arm_update(&cam, &ch, &w, nullptr, 1.0f / 60.0f);
+
+    // Parede esta em z = 5.7 (6.0 - 0.3); camera deve ter recolhido para menos de 1.2m (vs 3.85m ideal)
+    TEST_ASSERT(cam.current_dist < 1.2f);
+    TEST_ASSERT(w.camera.pos.z < 5.65f);
+
+    arena_destroy(&a);
+    return true;
+}
+
 i32 run_all_tests() {
-    std::printf("=== Executando Suite de Testes (Fase 1 + Fase 2 + Fase 3) ===\n");
+    std::printf("=== Executando Suite de Testes (Fase 1 + Fase 2 + Fase 3 + Fase 4) ===\n");
 
     struct TestCase { const char* name; bool (*fn)(); };
     TestCase cases[] = {
@@ -376,7 +498,11 @@ i32 run_all_tests() {
         { "Terrain Streaming & Edits",       test_terrain_streaming_and_edits },
         { "Sky, Water, Portals & Determin.", test_world_sky_water_portals_determinism },
         { "Portal Traversal & Exit View",    test_portal_traversal_and_exit_view },
-        { "Editor Save/Load & Text View",    test_editor_save_load_and_text_view }
+        { "Editor Save/Load & Text View",    test_editor_save_load_and_text_view },
+        { "Character Text Model Hierarchy",  test_character_text_model_hierarchy },
+        { "Character Procedural Walk",       test_character_procedural_walk },
+        { "Character Collision & Portal",    test_character_collision_and_portal },
+        { "Spring-Arm Camera Wall Avoid",    test_spring_arm_wall_avoidance }
     };
 
     i32 passed = 0;

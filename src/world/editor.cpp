@@ -281,7 +281,7 @@ void editor_draw_overlay(
     const Renderer3D* r,
     Framebuffer* fb
 ) {
-    if (!ed || !world || !fb) return;
+    if (!ed || !ed->active || !world || !fb || !fb->pixels) return;
 
     u32 white = rgb_pack(245, 248, 252);
     u32 yellow = rgb_pack(255, 224, 96);

@@ -46,18 +46,18 @@ static char classify_cell_char(const Renderer3D* r, const Framebuffer* fb, i32 x
     f32 avg_luma = static_cast<f32>(luma_sum) / static_cast<f32>(total);
 
     if (counts[TAG_GIZMO] >= 1) return 'X';
+    if (counts[TAG_CHARACTER] >= 1) return '@';
     if (counts[TAG_SUN] >= 1) return '*';
     if (counts[TAG_INTERIOR] >= 2 || counts[TAG_PORTAL] >= 2) {
         return (counts[TAG_INTERIOR] >= counts[TAG_PORTAL]) ? '+' : 'P';
     }
     if (counts[TAG_OBJECT] >= std::max(2u, total / 6u)) {
-        return (avg_luma > 180.0f) ? '@' : 'T';
+        return (avg_luma > 180.0f) ? '$' : 'T';
     }
 
-    // Tag dominante na celula
     u8 best_tag = TAG_SKY;
     u32 best_cnt = 0;
-    for (u8 t = 0; t <= TAG_GIZMO; ++t) {
+    for (u8 t = 0; t <= TAG_CHARACTER; ++t) {
         if (counts[t] > best_cnt) {
             best_cnt = counts[t];
             best_tag = t;
@@ -76,6 +76,7 @@ static char classify_cell_char(const Renderer3D* r, const Framebuffer* fb, i32 x
         case TAG_PORTAL:       return 'P';
         case TAG_INTERIOR:     return '+';
         case TAG_GIZMO:        return 'X';
+        case TAG_CHARACTER:    return '@';
         default:               return '.';
     }
 }
@@ -86,7 +87,9 @@ size_t text_view_render_world(
     const World* world,
     const WorldRenderStats& stats,
     char* out_buf,
-    size_t out_cap
+    size_t out_cap,
+    const Character* character,
+    const SpringArmCamera* spring_cam
 ) {
     if (!r || !fb || !fb->pixels || !world || !out_buf || out_cap == 0) return 0;
 
@@ -102,6 +105,14 @@ size_t text_view_render_world(
               zname, world->active_zone,
               world->camera.pos.x, world->camera.pos.y, world->camera.pos.z,
               world->camera.yaw, world->camera.pitch);
+
+    if (character) {
+        f32 arm_dist = spring_cam ? spring_cam->current_dist : 0.0f;
+        tv_printf(&tw, "Heroi: (%.2f, %.2f, %.2f) yaw=%.2f | Estado=%s | Chao=%s | SpringArm=%.2fm\n",
+                  character->pos.x, character->pos.y, character->pos.z,
+                  character->yaw, character_state_name(character->state),
+                  character->grounded ? "SIM" : "NAO", arm_dist);
+    }
 
     const TerrainStats& ts = world->terrain.stats;
     tv_printf(&tw, "Chunks: ativos=%u vis=%u culled=%u stream(+%u/-%u) | Portais vis=%u | Tris: %u/%u | Threads: %u\n",
@@ -125,7 +136,7 @@ size_t text_view_render_world(
         tv_printf(&tw, "|\n");
     }
 
-    tv_printf(&tw, "Legenda: [ ]/. ceu | = nuvem | * sol | ~ agua | ,:^# terreno | T obj | P portal | + interior\n");
+    tv_printf(&tw, "Legenda: [ ]/. ceu | = nuvem | * sol | ~ agua | ,:^# terreno | T obj | P portal | + interior | @ heroi\n");
 
     if (world->active_zone >= 0 && world->active_zone < static_cast<i32>(world->zone_count)) {
         const WorldZone& az = world->zones[world->active_zone];
@@ -142,7 +153,6 @@ size_t text_view_render_world(
                       on_screen ? "[ENQUADRADO]" : "[FORA]");
         }
 
-        // Lista ate 5 objetos visiveis mais proximos na zona ativa
         struct NearObj { u32 idx; f32 dist; i32 sx; i32 sy; };
         NearObj nearest[5]{};
         i32 ncount = 0;

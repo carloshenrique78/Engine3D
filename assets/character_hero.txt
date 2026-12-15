@@ -1,0 +1,138 @@
+# Personagem jogavel articulado por partes - Fase 4 (formato textual compacto)
+
+physics {
+    radius 0.35
+    height 1.75
+    walk_speed 4.6
+    run_speed 7.6
+    jump_speed 6.8
+    gravity 18.5
+    step_height 0.45
+}
+
+spring_arm {
+    shoulder_right 0.52
+    shoulder_up 1.52
+    ideal_dist 3.85
+    min_dist 0.75
+    max_dist 6.50
+    collision_radius 0.25
+    pitch_min -0.95
+    pitch_max 0.85
+}
+
+# Malhas low-poly das partes do corpo
+mesh hero_torso {
+    vertices [
+        -0.24 0.00  0.14
+         0.24 0.00  0.14
+         0.24 0.00 -0.14
+        -0.24 0.00 -0.14
+        -0.28 0.62  0.16
+         0.28 0.62  0.16
+         0.28 0.62 -0.16
+        -0.28 0.62 -0.16
+    ]
+    faces [
+        0 1 5  52 108 178
+        0 5 4  52 108 178
+        1 2 6  42 92  156
+        1 6 5  42 92  156
+        2 3 7  38 82  142
+        2 7 6  38 82  142
+        3 0 4  46 98  166
+        3 4 7  46 98  166
+        4 5 6  64 124 196
+        4 6 7  64 124 196
+        3 2 1  34 72  124
+        3 1 0  34 72  124
+    ]
+}
+
+mesh hero_head {
+    vertices [
+        -0.17 0.00  0.17
+         0.17 0.00  0.17
+         0.17 0.00 -0.17
+        -0.17 0.00 -0.17
+        -0.18 0.34  0.18
+         0.18 0.34  0.18
+         0.18 0.34 -0.18
+        -0.18 0.34 -0.18
+         0.00 0.46  0.00
+    ]
+    faces [
+        # Rosto (frente +Z)
+        0 1 5  238 194 158
+        0 5 4  238 194 158
+        # Laterais e nuca (cabelo/capuz)
+        1 2 6  92 64 44
+        1 6 5  92 64 44
+        2 3 7  78 54 38
+        2 7 6  78 54 38
+        3 0 4  92 64 44
+        3 4 7  92 64 44
+        # Topo pontudo low-poly
+        8 4 5  108 76 52
+        8 5 6  96 68 46
+        8 6 7  84 58 40
+        8 7 4  96 68 46
+        3 2 1  190 150 120
+        3 1 0  190 150 120
+    ]
+}
+
+# Hierarquia articulada (pivot = ponto da junta, offset = deslocamento da malha)
+part torso {
+    parent "root"
+    mesh "hero_torso"
+    pivot 0.0 0.72 0.0
+    offset 0.0 0.0 0.0
+    scale 1.0 1.0 1.0
+    color 255 255 255
+}
+
+part head {
+    parent "torso"
+    mesh "hero_head"
+    pivot 0.0 0.64 0.0
+    offset 0.0 0.02 0.0
+    scale 1.0 1.0 1.0
+    color 255 255 255
+}
+
+part arm_l {
+    parent "torso"
+    mesh "box"
+    pivot -0.35 0.56 0.0
+    offset 0.0 -0.26 0.0
+    scale 0.14 0.56 0.14
+    color 226 182 146
+}
+
+part arm_r {
+    parent "torso"
+    mesh "box"
+    pivot 0.35 0.56 0.0
+    offset 0.0 -0.26 0.0
+    scale 0.14 0.56 0.14
+    color 226 182 146
+}
+
+part leg_l {
+    parent "root"
+    mesh "box"
+    pivot -0.13 0.72 0.0
+    offset 0.0 -0.36 0.0
+    scale 0.17 0.72 0.18
+    color 72 64 58
+}
+
+part leg_r {
+    parent "root"
+    mesh "box"
+    pivot 0.13 0.72 0.0
+    offset 0.0 -0.36 0.0
+    scale 0.17 0.72 0.18
+    color 72 64 58
+}

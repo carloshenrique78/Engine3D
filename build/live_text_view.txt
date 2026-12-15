@@ -1,30 +1,31 @@
 === TEXT_VIEW (320x180 -> 64x20) ===
-Zona: exterior (0) | Cam: (0.47, 4.40, 5.02) yaw=-1.69 pitch=-0.12
-Chunks: ativos=49 vis=17 culled=32 stream(+49/-0) | Portais vis=1 | Tris: 3471/7380 | Threads: 12
-|===========         ............................................|
-|                ................................................|
-|           ..........................................           |
-|                                                                |
-|                                                                |
-|T                            =======                            |
-|TTTT T TTT  T                                           TTT     |
-|::TTTTTTTT TTTTT       TTTTTTTTTTTTTTTTTTTTTTTT  T    TTTTTTT   |
-|:::::::::::::TTTTT^^^  TTTTTTTTP++++++TTTTTTTTT^^T^^^TTTTTTTTT^^|
-|::::::::::::TTTTTTT:::TTTTTTTTT+++++++TTTTTTTT::^^::TTTTTTTTTTTT|
-|:::::::::::TTTTTTTT::::TTTTTTTT+++++++TTTTTTTT,,,,,,TTTTTTTTTTTT|
-|:::::::::::TTTTTTTTTT,,TTTTTTTT+++++++TTTTTTTT~~~TTTTTTTTTTTTTTT|
-|:::::,::::TTTTTTTTTT,,TTTTTTTTT+++++++TTTTTTTTT~~TTTTTTTTTTTTTTT|
-|,,,,,,,,,,,,,,,TTT,,::::TTTTTTT+++++++TTTTTTTTT,~~~~~TTTTTTTTTTT|
-|,,,,,,,,,,,,,,,T,,,,,:::::::::::::::::::::::::::,,,~~~TTTT~~~~~~|
-|,,,,,,,,,,,,,,,,,,,::::::::::::::::::::::::::::::,,,,,,TTT~~~~~~|
-|~~~~~~~~~~,,,,,,,,,,,,,,,,,::::::^,,,,,,,,,^^:::::,,,,,,~~~~~~~~|
-|~~~~~~~~~~~,,,,,,,,,,,,,,,,,^::::,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~|
-|~~~~~~~~~~~~,,,,,,,,,,,,,,,,,,:::,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~|
-|~~~~~~~~~~~~~~,,,,,,,,,,,,,,,,,^:,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~|
-Legenda: [ ]/. ceu | = nuvem | * sol | ~ agua | ,:^# terreno | T obj | P portal | + interior
-Portal "entrada_santuario" -> "santuario" | dist=11.2m | tela=(172,99) [ENQUADRADO]
-Obj "pine_tree" @ (-5.8, 0.9, -4.0) | dist=11.5m | tela=(80,126)
-Obj "pine_tree" @ (5.8, 1.0, -3.5) | dist=10.6m | tela=(281,137)
-Obj "crystal" @ (3.2, 1.2, -4.6) | dist=10.5m | tela=(223,124)
-Obj "box" @ (0.0, 4.3, -6.7) | dist=11.7m | tela=(172,73)
-Obj "crystal" @ (-3.2, 1.2, -4.6) | dist=10.8m | tela=(122,120)
+Zona: exterior (0) | Cam: (0.16, 3.21, 2.32) yaw=-1.57 pitch=-0.22
+Heroi: (-0.36, 0.85, -1.44) yaw=-2.01 | Estado=IDLE | Chao=SIM | SpringArm=3.85m
+Chunks: ativos=56 vis=20 culled=36 stream(+56/-0) | Portais vis=1 | Tris: 3336/8442 | Threads: 12
+|             ................................          ======= T|
+|T                                            ================TTT|
+|TTT           TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT===========TTTTT|
+|TTTTT         TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT         TTTTTT|
+|TTTTTT         .TTTTTTTTTTPPPP+PPPP+PTTTTTTTTTT    T   TTTTTTTTT|
+|TTTTTTTTTT      TTTTTTTTTTP+++++++++PTTTTTTTTTT   TTT TTTTTTTTTT|
+|TTTTTTTTT::::::^TTTTTTTTTTP+++++++++TTTTTTTTTTT^^^^^^^TTTTTTTTTT|
+|TTTTTTTTTT:::::TTTTTTTTTTTP+++++++++TTTTTTTTTT^::::::TTTTTTTTTTT|
+|TTTTTTTTTTTT:::TT$TTTTTTTT@@@+++++++TTTTTTTTTT$T,,,TTTTTTTTTTTTT|
+|TTTTTTTTTTT:^TTTT$$TTTTTTT@@@@++++++TTTTTTTTTT$$T~~~~~~TTTTTTTTT|
+|TTTTTT,,,,,,,,TTTTTTTTTTT@@@@@@@++++TTTTTTTTTTTT~~~~~~~~~~~TTTTT|
+|,TTTTT,,,,,:::::::::::::@@@@@@@@::::::::::::::::,,~~~~~~~~TTTTTT|
+|,,TTTT,,,,,,::::::::::::@@@@@@@@:::::::::::::::::::,,,,~~~TTTTTT|
+|,,,,,,,,,:::::::::::::::@@@@@@@@::::::::::::::::::::^,,,,,~~~~~~|
+|,,,,,,,:::::::::::::::::::@@@@:,,:::::::::::::::::::::^,,,,,,,~~|
+|,,,,,,^,,,,,,,,,,,,:::::::@@@@:,,,,,,,,,,,,,,,,,,,,,,,^^,,,,,,,,|
+|,,,,,,,,,,,,,,,,,,,,,:::::@@@@:,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,|
+|,,,,,,,,,,,,,,,,,,,,,,:::::::::,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,|
+|,,,,,,,,,,,,,,,,,,,,,,,,::::::^,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,|
+|,,,,,,,,,,,,,,,,,,,,,,,,,:::::^,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,|
+Legenda: [ ]/. ceu | = nuvem | * sol | ~ agua | ,:^# terreno | T obj | P portal | + interior | @ heroi
+Portal "entrada_santuario" -> "santuario" | dist=8.4m | tela=(157,69) [ENQUADRADO]
+Obj "pine_tree" @ (-5.8, 0.9, -4.0) | dist=9.0m | tela=(20,110)
+Obj "pine_tree" @ (5.8, 1.0, -3.5) | dist=8.4m | tela=(302,112)
+Obj "crystal" @ (3.2, 1.2, -4.6) | dist=7.8m | tela=(226,99)
+Obj "box" @ (0.0, 4.3, -6.7) | dist=9.1m | tela=(157,34)
+Obj "crystal" @ (-3.2, 1.2, -4.6) | dist=7.9m | tela=(87,99)

@@ -10,9 +10,11 @@ add_executable(engine3d
     src/render/mesh.cpp
     src/render/renderer.cpp
     src/render/text_view.cpp
+    src/render/hud.cpp
     src/world/terrain.cpp
     src/world/world.cpp
     src/world/editor.cpp
+    src/game/character.cpp
     src/tests/tests.cpp
 )
 
@@ -20,9 +22,9 @@ target_include_directories(engine3d PRIVATE src)
 
 if(MSVC)
     target_compile_options(engine3d PRIVATE /W4 /O2 /arch:AVX2)
-    target_link_options(engine3d PRIVATE /SUBSYSTEM:CONSOLE)
+    target_link_options(engine3d PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
 else()
-    target_compile_options(engine3d PRIVATE -Wall -Wextra -O3 -march=native)
+    target_compile_options(engine3d PRIVATE -Wall -Wextra -O3 -march=native -static -mwindows)
 endif()
 
 target_link_libraries(engine3d PRIVATE user32 gdi32 winmm)
