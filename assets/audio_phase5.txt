@@ -1,0 +1,195 @@
+# Configuracao de Audio Procedural e Partituras - Fase 5 (formato textual compacto)
+
+# Efeitos sonoros parametricos (ondas: sine, triangle, square, saw, noise)
+sfx "step_grass" {
+    wave triangle
+    freq_start 115.0
+    freq_end 62.0
+    noise_mix 0.72
+    filter_cutoff 950.0
+    attack 0.004
+    decay 0.055
+    sustain 0.0
+    release 0.030
+    gain 0.24
+}
+
+sfx "step_stone" {
+    wave square
+    freq_start 310.0
+    freq_end 135.0
+    noise_mix 0.55
+    filter_cutoff 2400.0
+    attack 0.002
+    decay 0.042
+    sustain 0.0
+    release 0.025
+    gain 0.22
+}
+
+sfx "step_water" {
+    wave sine
+    freq_start 260.0
+    freq_end 540.0
+    noise_mix 0.80
+    filter_cutoff 1650.0
+    attack 0.008
+    decay 0.095
+    sustain 0.12
+    release 0.065
+    gain 0.28
+}
+
+sfx "jump" {
+    wave triangle
+    freq_start 175.0
+    freq_end 430.0
+    noise_mix 0.15
+    filter_cutoff 2800.0
+    attack 0.005
+    decay 0.090
+    sustain 0.15
+    release 0.055
+    gain 0.28
+}
+
+sfx "land" {
+    wave sine
+    freq_start 135.0
+    freq_end 46.0
+    noise_mix 0.45
+    filter_cutoff 620.0
+    attack 0.003
+    decay 0.085
+    sustain 0.0
+    release 0.045
+    gain 0.30
+}
+
+sfx "portal" {
+    wave sine
+    freq_start 280.0
+    freq_end 660.0
+    noise_mix 0.12
+    filter_cutoff 3200.0
+    vibrato_rate 9.5
+    vibrato_depth 18.0
+    attack 0.035
+    decay 0.180
+    sustain 0.35
+    release 0.220
+    gain 0.34
+}
+
+sfx "ui_toggle" {
+    wave triangle
+    freq_start 780.0
+    freq_end 1046.0
+    noise_mix 0.0
+    filter_cutoff 4000.0
+    attack 0.002
+    decay 0.035
+    sustain 0.0
+    release 0.020
+    gain 0.18
+}
+
+# Instrumentos sintetizados para musica
+instrument "flute" {
+    wave triangle
+    filter_cutoff 2200.0
+    attack 0.035
+    decay 0.120
+    sustain 0.65
+    release 0.140
+    gain 0.16
+}
+
+instrument "harp" {
+    wave sine
+    filter_cutoff 3000.0
+    attack 0.006
+    decay 0.220
+    sustain 0.20
+    release 0.180
+    gain 0.15
+}
+
+instrument "bass_warm" {
+    wave triangle
+    filter_cutoff 520.0
+    attack 0.015
+    decay 0.150
+    sustain 0.55
+    release 0.120
+    gain 0.20
+}
+
+instrument "pad_mystic" {
+    wave sine
+    filter_cutoff 1100.0
+    attack 0.140
+    decay 0.250
+    sustain 0.70
+    release 0.320
+    gain 0.14
+}
+
+# Partituras em texto ("NOTA" duracao_em_batidas; "-" = pausa)
+track "exterior_theme" {
+    tempo 96
+    loop 1
+
+    channel {
+        instrument "flute"
+        notes [
+            "E4" 1.0  "G4" 0.5  "A4" 0.5  "B4" 1.5  "A4" 0.5
+            "G4" 1.0  "E4" 1.0  "D4" 1.5  "-"  0.5
+            "E4" 1.0  "G4" 0.5  "B4" 0.5  "D5" 1.5  "C5" 0.5
+            "B4" 1.0  "A4" 1.0  "G4" 2.0
+        ]
+    }
+
+    channel {
+        instrument "harp"
+        notes [
+            "C4" 0.5  "E4" 0.5  "G4" 0.5  "E4" 0.5  "G3" 0.5  "B3" 0.5  "D4" 0.5  "B3" 0.5
+            "A3" 0.5  "C4" 0.5  "E4" 0.5  "C4" 0.5  "G3" 0.5  "B3" 0.5  "D4" 0.5  "B3" 0.5
+            "C4" 0.5  "E4" 0.5  "G4" 0.5  "E4" 0.5  "A3" 0.5  "C4" 0.5  "E4" 0.5  "C4" 0.5
+            "D4" 0.5  "F#4" 0.5 "A4" 0.5  "F#4" 0.5 "G3" 0.5  "B3" 0.5  "D4" 1.0
+        ]
+    }
+
+    channel {
+        instrument "bass_warm"
+        notes [
+            "C3" 2.0  "G2" 2.0
+            "A2" 2.0  "G2" 2.0
+            "C3" 2.0  "A2" 2.0
+            "D3" 2.0  "G2" 2.0
+        ]
+    }
+}
+
+track "sanctuary_theme" {
+    tempo 68
+    loop 1
+
+    channel {
+        instrument "pad_mystic"
+        notes [
+            "D4" 2.0  "F4" 2.0  "A4" 2.0  "G4" 2.0
+            "F4" 2.0  "E4" 2.0  "D4" 3.0  "-"  1.0
+        ]
+    }
+
+    channel {
+        instrument "harp"
+        notes [
+            "D3" 1.0  "A3" 1.0  "F3" 1.0  "A3" 1.0
+            "Bb2" 1.0 "F3" 1.0  "C3" 1.0  "G3" 1.0
+            "D3" 1.0  "A3" 1.0  "E3" 1.0  "A3" 1.0
+            "D3" 2.0  "A2" 2.0
+        ]
+    }
+}

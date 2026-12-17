@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstring>
 #include "../game/character.h"
+#include "../audio/audio.h"
 
 #define TEST_ASSERT(cond) do { \
     if (!(cond)) { \
@@ -483,6 +484,105 @@ static bool test_spring_arm_wall_avoidance() {
     return true;
 }
 
+// === Testes da Fase 5 (Audio: Sintetizador, Mixer, Partitura em Texto e SFX) ===
+
+static bool test_audio_text_parser_and_notes() {
+    Arena a = arena_create(256 * 1024);
+    AudioSystem audio{};
+    TEST_ASSERT(audio_init(&a, &audio, false));
+    TEST_ASSERT(audio_load_from_file(&a, &audio, "assets/audio_phase5.txt"));
+
+    TEST_ASSERT(audio.sfx_count >= 7);
+    TEST_ASSERT(audio.track_count >= 2);
+    TEST_ASSERT(audio_find_sfx(&audio, "step_grass") >= 0);
+    TEST_ASSERT(audio_find_sfx(&audio, "portal") >= 0);
+    TEST_ASSERT(audio_find_track(&audio, "exterior_theme") >= 0);
+
+    // Verifica afinacao padrao A4 = 440 Hz e pausa "-" = 0 Hz
+    TEST_ASSERT(std::fabs(audio_note_to_freq(str_lit("A4")) - 440.0f) < 0.05f);
+    TEST_ASSERT(std::fabs(audio_note_to_freq(str_lit("C4")) - 261.63f) < 0.15f);
+    TEST_ASSERT(audio_note_to_freq(str_lit("-")) == 0.0f);
+
+    arena_destroy(&a);
+    return true;
+}
+
+static bool test_audio_synth_determinism_and_wav() {
+    Arena a = arena_create(512 * 1024);
+    AudioSystem a1{};
+    AudioSystem a2{};
+    TEST_ASSERT(audio_init(&a, &a1, false));
+    TEST_ASSERT(audio_init(&a, &a2, false));
+    TEST_ASSERT(audio_load_from_file(&a, &a1, "assets/audio_phase5.txt"));
+    TEST_ASSERT(audio_load_from_file(&a, &a2, "assets/audio_phase5.txt"));
+
+    TEST_ASSERT(audio_play_music(&a1, "exterior_theme"));
+    TEST_ASSERT(audio_play_music(&a2, "exterior_theme"));
+    TEST_ASSERT(audio_play_sfx(&a1, "jump"));
+    TEST_ASSERT(audio_play_sfx(&a2, "jump"));
+
+    constexpr i32 FRAMES = 4410; // 0.1s a 44100 Hz
+    i16* buf1 = arena_push_array<i16>(&a, FRAMES * 2);
+    i16* buf2 = arena_push_array<i16>(&a, FRAMES * 2);
+
+    audio_mix_stereo_i16(&a1, buf1, FRAMES);
+    audio_mix_stereo_i16(&a2, buf2, FRAMES);
+
+    // Sintese deve ser deterministica bit a bit e produzir sinal audivel
+    TEST_ASSERT(std::memcmp(buf1, buf2, FRAMES * 2 * sizeof(i16)) == 0);
+    TEST_ASSERT(a1.stats.peak_level > 0.02f);
+
+    // Exportacao WAV valida (44 bytes de cabecalho + amostras PCM)
+    const char* wav_path = "build/test_audio.wav";
+    TEST_ASSERT(audio_save_wav(wav_path, buf1, FRAMES, AUDIO_SAMPLE_RATE));
+    Str wav_file = file_read_all(&a, wav_path);
+    TEST_ASSERT(wav_file.len == 44 + static_cast<size_t>(FRAMES) * 4);
+    TEST_ASSERT(std::memcmp(wav_file.data, "RIFF", 4) == 0);
+
+    arena_destroy(&a);
+    return true;
+}
+
+static bool test_character_audio_events() {
+    Arena a = arena_create(16 * 1024 * 1024);
+    World w{};
+    TEST_ASSERT(world_load_from_file(&a, "assets/world_phase3.txt", &w));
+
+    Character ch{};
+    SpringArmCamera cam{};
+    TEST_ASSERT(character_load_from_file(&a, "assets/character_hero.txt", &ch, &cam));
+    character_spawn(&ch, &cam, &w, { 0.0f, 1.5f, 2.5f }, -PI32 * 0.5f);
+
+    // Simula caminhada por ate 90 frames (1.5s) para completar pelo menos meio ciclo de passada
+    InputState walk_in{};
+    walk_in.down[KEY_W] = true;
+    bool got_step = false;
+    for (i32 i = 0; i < 90; ++i) {
+        character_update(&ch, &w, &cam, walk_in, 1.0f / 60.0f);
+        if (ch.frame_events & (CHAR_EVT_STEP_GRASS | CHAR_EVT_STEP_STONE | CHAR_EVT_STEP_WATER)) {
+            got_step = true;
+            break;
+        }
+    }
+    TEST_ASSERT(got_step);
+
+    // Garante que o personagem esteja no chao antes de testar o pulo
+    InputState idle_in{};
+    for (i32 i = 0; i < 30 && !ch.grounded; ++i) {
+        character_update(&ch, &w, &cam, idle_in, 1.0f / 60.0f);
+    }
+
+    // Simula pulo para gerar CHAR_EVT_JUMP
+    InputState jump_in{};
+    jump_in.pressed[KEY_SPACE] = true;
+    character_update(&ch, &w, &cam, jump_in, 1.0f / 60.0f);
+    TEST_ASSERT((ch.frame_events & CHAR_EVT_JUMP) != 0);
+
+    arena_destroy(&a);
+    return true;
+}
+
+
 i32 run_all_tests() {
     std::printf("=== Executando Suite de Testes (Fase 1 + Fase 2 + Fase 3 + Fase 4) ===\n");
 
@@ -502,7 +602,11 @@ i32 run_all_tests() {
         { "Character Text Model Hierarchy",  test_character_text_model_hierarchy },
         { "Character Procedural Walk",       test_character_procedural_walk },
         { "Character Collision & Portal",    test_character_collision_and_portal },
-        { "Spring-Arm Camera Wall Avoid",    test_spring_arm_wall_avoidance }
+        { "Spring-Arm Camera Wall Avoid",    test_spring_arm_wall_avoidance },
+        { "Audio Text Parser & Notes",       test_audio_text_parser_and_notes },
+        { "Audio Synth Determinism & WAV",   test_audio_synth_determinism_and_wav },
+        { "Character Audio Events",          test_character_audio_events }
+
     };
 
     i32 passed = 0;

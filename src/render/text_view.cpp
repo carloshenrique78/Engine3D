@@ -89,7 +89,8 @@ size_t text_view_render_world(
     char* out_buf,
     size_t out_cap,
     const Character* character,
-    const SpringArmCamera* spring_cam
+    const SpringArmCamera* spring_cam,
+    const AudioSystem* audio
 ) {
     if (!r || !fb || !fb->pixels || !world || !out_buf || out_cap == 0) return 0;
 
@@ -113,7 +114,16 @@ size_t text_view_render_world(
                   character->yaw, character_state_name(character->state),
                   character->grounded ? "SIM" : "NAO", arm_dist);
     }
-
+    if (audio) {
+        tv_printf(&tw, "Audio: %s | Musica=\"%s\" (compasso %d, batida %.1f) | Vozes SFX=%u Mus=%u | Pico=%.2f\n",
+        audio->muted ? "MUDO" : "ATIVO",
+        audio_active_track_name(audio),
+        audio->stats.current_measure,
+        audio->stats.current_beat,
+        audio->stats.active_sfx_voices,
+        audio->stats.active_music_voices,
+        audio->stats.peak_level);
+    }
     const TerrainStats& ts = world->terrain.stats;
     tv_printf(&tw, "Chunks: ativos=%u vis=%u culled=%u stream(+%u/-%u) | Portais vis=%u | Tris: %u/%u | Threads: %u\n",
               ts.chunks_active, stats.chunks_visible, stats.chunks_culled,

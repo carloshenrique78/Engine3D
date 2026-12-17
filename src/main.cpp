@@ -10,9 +10,12 @@
 #include "world/editor.h"
 #include "game/character.h"
 #include "render/hud.h"
+#include "audio/audio.h"
+
 #include <cstdio>
 #include <cstring>
 #include <cmath>
+
 
 i32 run_all_tests();
 
@@ -109,6 +112,31 @@ static void render_character_overlay_pass(
     renderer_end_pass(renderer, use_multithread);
 }
 
+
+static void dispatch_character_audio(const Character* ch, const World* world, AudioSystem* audio) {
+    if (!ch || !world || !audio) return;
+    u32 ev = ch->frame_events;
+    if (ev == CHAR_EVT_NONE) return;
+
+    f32 pitch_var = 0.96f + static_cast<f32>((audio->stats.samples_mixed_total >> 6) & 7u) * 0.012f;
+    if (ev & CHAR_EVT_STEP_GRASS) audio_play_sfx(audio, "step_grass", 1.0f, pitch_var, 0.0f);
+    if (ev & CHAR_EVT_STEP_STONE) audio_play_sfx(audio, "step_stone", 1.0f, pitch_var, 0.0f);
+    if (ev & CHAR_EVT_STEP_WATER) audio_play_sfx(audio, "step_water", 1.0f, pitch_var, 0.0f);
+    if (ev & CHAR_EVT_JUMP)       audio_play_sfx(audio, "jump", 1.0f, 1.0f, 0.0f);
+    if (ev & CHAR_EVT_LAND)       audio_play_sfx(audio, "land", 1.0f, 1.0f, 0.0f);
+    if (ev & CHAR_EVT_PORTAL) {
+        audio_play_sfx(audio, "portal", 1.0f, 1.0f, 0.0f);
+        if (ch->zone >= 0 && ch->zone < static_cast<i32>(world->zone_count)) {
+            if (std::strcmp(world->zones[ch->zone].name, "santuario") == 0) {
+                audio_play_music(audio, "sanctuary_theme");
+            } else {
+                audio_play_music(audio, "exterior_theme");
+            }
+        }
+    }
+}
+
+
 int main(int argc, char** argv) {
     bool run_tests = false;
     bool headless = false;
@@ -157,6 +185,13 @@ int main(int argc, char** argv) {
     // Posiciona o heroi no plato em frente ao Santuario olhando para -Z
     character_spawn(&hero, &spring_cam, &world, { 0.0f, 1.5f, 2.5f }, -PI32 * 0.5f);
 
+    AudioSystem audio{};
+    audio_init(&perm_arena, &audio, !headless);
+    if (audio_load_from_file(&perm_arena, &audio, "assets/audio_phase5.txt")) {
+        audio_play_music(&audio, "exterior_theme");
+    }
+
+
     EditorState editor{};
     editor_init(&perm_arena, &editor, world_path);
 
@@ -164,6 +199,7 @@ int main(int argc, char** argv) {
     Renderer3D* renderer = renderer_create(&perm_arena, fb.width, fb.height, 0);
     if (!fb.pixels || !renderer) {
         if (renderer) renderer_destroy(renderer);
+        audio_shutdown(&audio);
         arena_destroy(&perm_arena);
         return 1;
     }
@@ -171,18 +207,23 @@ int main(int argc, char** argv) {
     char* text_buf = arena_push_array<char>(&perm_arena, 16384);
 
     if (headless) {
-        std::printf("[HEADLESS] Renderizando Fase 4 - Personagem 3a Pessoa (%dx%d) usando %u threads...\n",
-                    fb.width, fb.height, renderer_thread_count(renderer));
-
+        
         const u32 frames_to_run = 60;
+        const i32 samples_per_frame = AUDIO_SAMPLE_RATE / 60; // 735 samples/frame = 1.0s em 60 frames
+        i16* headless_wav = arena_push_array<i16>(&perm_arena, static_cast<size_t>(frames_to_run * samples_per_frame * 2));
+
         f64 t0 = platform_time_seconds();
         WorldRenderStats last_stats{};
         InputState sim_input{};
 
         for (u32 f = 0; f < frames_to_run; ++f) {
-            // Simula 30 frames de caminhada para frente e 30 frames parado
             sim_input.down[KEY_W] = (f < 30);
+            sim_input.pressed[KEY_SPACE] = (f == 32);
             character_update(&hero, &world, &spring_cam, sim_input, 1.0f / 60.0f);
+            dispatch_character_audio(&hero, &world, &audio);
+            if (headless_wav) {
+                audio_mix_stereo_i16(&audio, headless_wav + f * samples_per_frame * 2, samples_per_frame);
+            }
             world_update(&world, world.camera.pos, 1.0f / 60.0f);
             last_stats = world_render(&world, renderer, &fb, true, true);
             render_character_overlay_pass(&hero, &world, renderer, &fb, true, true);
@@ -191,17 +232,18 @@ int main(int argc, char** argv) {
         f64 elapsed = platform_time_seconds() - t0;
         const char* out_ppm = "build/headless_frame.ppm";
         const char* out_txt = "build/headless_frame.txt";
+        const char* out_wav = "build/headless_audio.wav";
         bool ok_ppm = fb_save_ppm(&fb, out_ppm);
+        bool ok_wav = headless_wav && audio_save_wav(out_wav, headless_wav, static_cast<i32>(frames_to_run * samples_per_frame), AUDIO_SAMPLE_RATE);
 
-        size_t tlen = text_view_render_world(renderer, &fb, &world, last_stats, text_buf, 16384, &hero, &spring_cam);
+        size_t tlen = text_view_render_world(renderer, &fb, &world, last_stats, text_buf, 16384, &hero, &spring_cam, &audio);
         bool ok_txt = file_write_all(out_txt, text_buf, tlen);
 
-        std::printf("[HEADLESS] %u frames em %.3f ms (%.1f FPS teorico) | Heroi=(%.2f, %.2f, %.2f) | SpringArm=%.2fm\n",
+        std::printf("[HEADLESS] %u frames em %.3f ms (%.1f FPS teorico) | Audio WAV: '%s' (%s)\n",
                     frames_to_run,
                     elapsed * 1000.0,
                     frames_to_run / (elapsed > 0.0 ? elapsed : 1e-6),
-                    hero.pos.x, hero.pos.y, hero.pos.z,
-                    spring_cam.current_dist);
+                    out_wav, ok_wav ? "OK" : "FALHA");
         std::printf("[HEADLESS] PPM: '%s' (%s) | Espelho Textual: '%s' (%s)\n",
                     out_ppm, ok_ppm ? "OK" : "FALHA",
                     out_txt, ok_txt ? "OK" : "FALHA");
@@ -209,14 +251,17 @@ int main(int argc, char** argv) {
             std::printf("\n%s", text_buf);
         }
 
+        audio_shutdown(&audio);
         renderer_destroy(renderer);
         arena_destroy(&perm_arena);
-        return (ok_ppm && ok_txt) ? 0 : 1;
+        return (ok_ppm && ok_txt && ok_wav) ? 0 : 1;
+
     }
 
     PlatformWindow* win = platform_window_create(&perm_arena, cfg.title, cfg.window_width, cfg.window_height);
     if (!win) {
         renderer_destroy(renderer);
+        audio_shutdown(&audio);
         arena_destroy(&perm_arena);
         return 1;
     }
@@ -243,7 +288,18 @@ while (platform_poll_events(win, &input)) {
     last_time = now;
 
     if (input.pressed[KEY_ESCAPE]) break;
-    if (input.pressed[KEY_T]) hud.visible = !hud.visible;
+    if (input.pressed[KEY_T]) {
+        hud.visible = !hud.visible;
+        audio_play_sfx(&audio, "ui_toggle", 0.8f, hud.visible ? 1.1f : 0.9f, 0.0f);
+    }
+    if (input.pressed[KEY_M]) {
+    audio.muted = !audio.muted;
+    hud.audio_enabled = !audio.muted;
+    if (!audio.muted) {
+        audio_play_sfx(&audio, "ui_toggle", 0.9f, 1.0f, 0.0f);
+    }
+    editor_set_status(&editor, audio.muted ? "SOM MUDO [M]" : "SOM ATIVADO [M]", 1.8f);
+    }
     if (input.pressed[KEY_F]) enable_fog = !enable_fog;
     if (input.pressed[KEY_C] && !editor.active) {
         hud.free_cam_mode = !hud.free_cam_mode;
@@ -278,15 +334,18 @@ while (platform_poll_events(win, &input)) {
         world_update(&world, prev_cam, dt);
     } else {
         character_update(&hero, &world, &spring_cam, input, dt);
+        dispatch_character_audio(&hero, &world, &audio);
         world_update(&world, world.camera.pos, dt);
     }
+
+    audio_update(&audio, dt);
 
     WorldRenderStats stats = world_render(&world, renderer, &fb, enable_fog, use_multithread);
     render_character_overlay_pass(&hero, &world, renderer, &fb, enable_fog, use_multithread);
 
     if (input.pressed[KEY_V] && text_buf) {
         platform_attach_console();
-        size_t tlen = text_view_render_world(renderer, &fb, &world, stats, text_buf, 16384, &hero, &spring_cam);
+        size_t tlen = text_view_render_world(renderer, &fb, &world, stats, text_buf, 16384, &hero, &spring_cam, &audio);
         file_write_all("build/live_text_view.txt", text_buf, tlen);
         std::printf("\n%s", text_buf);
         editor_set_status(&editor, "TEXTO ESPELHO SALVO EM build/live_text_view.txt", 2.5f);
@@ -314,6 +373,7 @@ while (platform_poll_events(win, &input)) {
     arena_destroy(&world_arena);
     platform_window_destroy(win);
     renderer_destroy(renderer);
+    audio_shutdown(&audio);
     arena_destroy(&perm_arena);
     return 0;
 }

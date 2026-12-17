@@ -277,10 +277,10 @@ void hud_draw(
     if (hud->visible) {
         if (hud->free_cam_mode) {
             std::snprintf(line1, sizeof(line1),
-                          "FPS:%.1f | ZONA:%s | CAM:LIVRE",
-                          hud->fps, zname);
+                          "FPS:%.1f | ZONA:%s | CAM:LIVRE | SOM:%s",
+                          hud->fps, zname, hud->audio_enabled ? "ON" : "OFF");
             std::snprintf(line2, sizeof(line2),
-                          "POS (%.1f,%.1f,%.1f) | [T]HUD [C]CAM [TAB]ED",
+                          "POS (%.1f,%.1f,%.1f) | [T]HUD [M]SOM [C]CAM [TAB]ED",
                           world->camera.pos.x, world->camera.pos.y, world->camera.pos.z);
         } else {
             f32 dist = spring_cam ? spring_cam->current_dist : 0.0f;
@@ -288,12 +288,13 @@ void hud_draw(
             Vec3 p = hero ? hero->pos : world->camera.pos;
 
             std::snprintf(line1, sizeof(line1),
-                          "FPS:%.1f | ZONA:%s | CAM:OMBRO(%.1fM)",
-                          hud->fps, zname, dist);
+                          "FPS:%.1f | ZONA:%s | CAM:OMBRO(%.1fM) | SOM:%s",
+                          hud->fps, zname, dist, hud->audio_enabled ? "ON" : "OFF");
             std::snprintf(line2, sizeof(line2),
-                          "HEROI:%s (%.1f,%.1f,%.1f) | [T]HUD [C]CAM [TAB]ED",
+                          "HEROI:%s (%.1f,%.1f,%.1f) | [T]HUD [M]SOM [C]CAM [TAB]ED",
                           st_name, p.x, p.y, p.z);
         }
+
 
         max_w = std::max(hud_measure_text_rich(line1, active_font_name),
                          hud_measure_text_rich(line2, active_font_name));

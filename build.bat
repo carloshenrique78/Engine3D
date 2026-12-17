@@ -4,7 +4,7 @@ cd /d "%~dp0"
 
 if not exist build mkdir build
 
-set SOURCES=src\main.cpp src\platform\platform_win32.cpp src\render\mesh.cpp src\render\renderer.cpp src\render\text_view.cpp src\render\hud.cpp src\world\terrain.cpp src\world\world.cpp src\world\editor.cpp src\game\character.cpp src\tests\tests.cpp
+set SOURCES=src\main.cpp src\platform\platform_win32.cpp src\render\mesh.cpp src\render\renderer.cpp src\render\text_view.cpp src\render\hud.cpp src\world\terrain.cpp src\world\world.cpp src\world\editor.cpp src\game\character.cpp src\audio\audio.cpp src\tests\tests.cpp
 
 where cl >nul 2>nul
 if %ERRORLEVEL% EQU 0 (

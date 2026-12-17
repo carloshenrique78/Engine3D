@@ -39,6 +39,7 @@ static KeyCode map_vk_to_keycode(WPARAM vk) {
         case 'V':       return KEY_V;
         case 'Z':       return KEY_Z;
         case 'R':       return KEY_R;
+        case 'M':       return KEY_M;
         case '1':       return KEY_1;
         case '2':       return KEY_2;
         case '3':       return KEY_3;
@@ -309,4 +310,95 @@ void platform_attach_console() {
     }
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     std::setvbuf(stderr, nullptr, _IONBF, 0);
+}
+
+constexpr i32 PLATFORM_AUDIO_MAX_BUFFERS = 8;
+
+struct PlatformAudio {
+    HWAVEOUT hwo = nullptr;
+    WAVEHDR headers[PLATFORM_AUDIO_MAX_BUFFERS]{};
+    i16* buffers[PLATFORM_AUDIO_MAX_BUFFERS]{};
+    i32 buffer_frames = 0;
+    i32 buffer_count = 0;
+    i32 channels = 2;
+};
+
+PlatformAudio* platform_audio_open(Arena* arena, i32 sample_rate, i32 channels, i32 buffer_frames, i32 buffer_count) {
+    if (!arena || sample_rate <= 0 || channels <= 0 || buffer_frames <= 0) return nullptr;
+    if (buffer_count < 2) buffer_count = 2;
+    if (buffer_count > PLATFORM_AUDIO_MAX_BUFFERS) buffer_count = PLATFORM_AUDIO_MAX_BUFFERS;
+
+    WAVEFORMATEX wfx{};
+    wfx.wFormatTag = WAVE_FORMAT_PCM;
+    wfx.nChannels = static_cast<WORD>(channels);
+    wfx.nSamplesPerSec = static_cast<DWORD>(sample_rate);
+    wfx.wBitsPerSample = 16;
+    wfx.nBlockAlign = static_cast<WORD>((wfx.nChannels * wfx.wBitsPerSample) / 8);
+    wfx.nAvgBytesPerSec = wfx.nSamplesPerSec * wfx.nBlockAlign;
+
+    HWAVEOUT hwo = nullptr;
+    if (waveOutOpen(&hwo, WAVE_MAPPER, &wfx, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR || !hwo) {
+        return nullptr;
+    }
+
+    PlatformAudio* audio = static_cast<PlatformAudio*>(arena_alloc(arena, sizeof(PlatformAudio), alignof(PlatformAudio)));
+    if (!audio) {
+        waveOutClose(hwo);
+        return nullptr;
+    }
+
+    audio->hwo = hwo;
+    audio->buffer_frames = buffer_frames;
+    audio->buffer_count = buffer_count;
+    audio->channels = channels;
+
+    size_t samples_per_buf = static_cast<size_t>(buffer_frames) * static_cast<size_t>(channels);
+    DWORD bytes_per_buf = static_cast<DWORD>(samples_per_buf * sizeof(i16));
+
+    for (i32 i = 0; i < buffer_count; ++i) {
+        audio->buffers[i] = arena_push_array<i16>(arena, samples_per_buf);
+        if (!audio->buffers[i]) {
+            platform_audio_close(audio);
+            return nullptr;
+        }
+        WAVEHDR& hdr = audio->headers[i];
+        hdr.lpData = reinterpret_cast<LPSTR>(audio->buffers[i]);
+        hdr.dwBufferLength = bytes_per_buf;
+        hdr.dwFlags = 0;
+        if (waveOutPrepareHeader(hwo, &hdr, sizeof(WAVEHDR)) != MMSYSERR_NOERROR) {
+            platform_audio_close(audio);
+            return nullptr;
+        }
+        hdr.dwFlags |= WHDR_DONE;
+    }
+
+    return audio;
+}
+
+void platform_audio_close(PlatformAudio* audio) {
+    if (!audio || !audio->hwo) return;
+    waveOutReset(audio->hwo);
+    for (i32 i = 0; i < audio->buffer_count; ++i) {
+        if (audio->headers[i].dwFlags & WHDR_PREPARED) {
+            waveOutUnprepareHeader(audio->hwo, &audio->headers[i], sizeof(WAVEHDR));
+        }
+    }
+    waveOutClose(audio->hwo);
+    audio->hwo = nullptr;
+}
+
+i32 platform_audio_pump(PlatformAudio* audio, PlatformAudioFillFn fill_fn, void* user) {
+    if (!audio || !audio->hwo || !fill_fn) return 0;
+    i32 submitted = 0;
+    for (i32 i = 0; i < audio->buffer_count; ++i) {
+        WAVEHDR& hdr = audio->headers[i];
+        if (hdr.dwFlags & WHDR_DONE) {
+            hdr.dwFlags &= ~static_cast<DWORD>(WHDR_DONE);
+            fill_fn(audio->buffers[i], audio->buffer_frames, user);
+            if (waveOutWrite(audio->hwo, &hdr, sizeof(WAVEHDR)) == MMSYSERR_NOERROR) {
+                submitted++;
+            }
+        }
+    }
+    return submitted;
 }

@@ -42,6 +42,17 @@ struct CharacterPhysicsConfig {
     f32 step_height = 0.45f;
 };
 
+enum CharEventFlags : u32 {
+    CHAR_EVT_NONE       = 0,
+    CHAR_EVT_STEP_GRASS = 1u << 0,
+    CHAR_EVT_STEP_STONE = 1u << 1,
+    CHAR_EVT_STEP_WATER = 1u << 2,
+    CHAR_EVT_JUMP       = 1u << 3,
+    CHAR_EVT_LAND       = 1u << 4,
+    CHAR_EVT_PORTAL     = 1u << 5
+};
+
+
 struct Character {
     Vec3 pos{};
     Vec3 vel{};
@@ -54,6 +65,7 @@ struct Character {
     f32 gait_phase = 0.0f;
     f32 gait_blend = 0.0f;
     f32 idle_time = 0.0f;
+    u32 frame_events = CHAR_EVT_NONE;
 
     CharacterPhysicsConfig phys{};
 
@@ -70,6 +82,7 @@ struct Character {
     i32 idx_arm_r = -1;
     i32 idx_leg_l = -1;
     i32 idx_leg_r = -1;
+    
 };
 
 struct SpringArmCamera {

@@ -1,31 +1,32 @@
 === TEXT_VIEW (320x180 -> 64x20) ===
-Zona: exterior (0) | Cam: (0.52, 2.68, 4.15) yaw=-1.57 pitch=-0.22
-Heroi: (-0.00, 0.32, 0.39) yaw=-1.57 | Estado=IDLE | Chao=SIM | SpringArm=3.85m
-Chunks: ativos=49 vis=19 culled=30 stream(+49/-0) | Portais vis=1 | Tris: 3352/8070 | Threads: 12
-|             ...................................      TTTT =====|
-|    TTT                                         ====TTTTTTT=====|
-|   TTTTTT       TTTTTTTTTTTTTTTTTTTTTTTTTTTT=======TTTTTTTTT====|
-|T TTTTTTTT      TTTTTTTTTTPPPPPPPPPTTTTTTTTT======TTTTTTTTTTTT  |
-|TTTTTTTTTTTT      TTTTTTTT+++++++++TTTTTTTT      TTTTTTTTTTTTTT |
-|TTTTTTTTTTTT.    TTTTTTTTT+++++++++TTTTTTTT  T  TTTTTTTTTTTTTTT^|
-|TTTTTTTTTTTTTT::TTTTTTTTTT++++++++PTTTTTTTT^^^TTTTTTTTTTTTTTTTTT|
-|TTTTTTTTTTTTTTT:TT$$TTTTTT+++++++++TTTTTTT$$,,,TTTTTTTTTTTTTTTTT|
-|::::::TTTT^^::,,TTTTTTTTTT@@@@++++TTTTTTTTTT~~~~~~~TTTT,,,,,,,,,|
-|^,,,,,TTTT,,,,,::::TTTTTTT@@@@::::TTTTTTTT::~~~~~~~TTTT~~~~,,,,,|
-|,,,,,,,,,,,,,:::::::::::@@@@@@@@::::::::::::::,,,,~~~~~~~~~~~~~,|
-|,,,,,,,,,,,,^,,,,,,,,^::@@@@@@@@,,,,,,,,,,,,,^^^,,,,,,~~~~~~~~~~|
-|,,,,,,,,,,,,,,,,,,,,,,,^@@@@@@@@,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~~~|
-|~~,,,,,,,,,,,,,,,,,,,,,,@@@@@@@@,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~~|
-|~~~,,,,,,,,,,,,,,,,,,,,,,,@@@@,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~|
-|~~~~,,,,,,,,,,,,,,,,,,,,,,@@@@,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~|
-|~~~~~~~~,,,,,,,,,,,,,,,,,,@@@@,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~|
-|~~~~~~~~~~~~~~,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,|
-|~~~~~~~~~~~~~~~~~~~~~~~,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,|
-|~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~|
+Zona: exterior (0) | Cam: (0.52, 3.69, 3.72) yaw=-1.57 pitch=-0.22
+Heroi: (-0.00, 1.33, -0.03) yaw=-1.57 | Estado=JUMP | Chao=NAO | SpringArm=3.85m
+Audio: ATIVO | Musica="exterior_theme" (compasso 1, batida 2.6) | Vozes SFX=0 Mus=3 | Pico=0.19
+Chunks: ativos=49 vis=19 culled=30 stream(+49/-0) | Portais vis=1 | Tris: 3471/8070 | Threads: 12
+|             ...................................           =====|
+|                                                ================|
+|                                        ===============TTT======|
+|    TT                            ================== TTTTTT     |
+|TT TTTTT        TTTTTTTTTTTTTTTTTTTTTTTTTTTT        TTTTTTTTTT  |
+|TTTTTTTTTT      TTTTTTTTTTPPPPPPPPPTTTTTTTTT T   TTTTTTTTTTTTTT#|
+|TTTTTTTTTTT:^^^^.TTTTTTTTT+++++++++TTTTTTTT^^T^^^TTTTTTTTTTTTTTT|
+|TTTTTTTTTTTT::::TTTTTTTTTT+++++++++TTTTTTTT::::::TTTTTTTTTTTT:::|
+|TTTTTTTTTTTTT::::TTTTTTTTT@@@@+++++TTTTTTTT,,,,TTTTTTTTTTTTTTTT:|
+|TTTTTTTTTTTTTT^,TT$TTTTTTT@@@@+++++TTTTTTT$$~~TTTTTTTTTTTTTTTTTT|
+|TTTTTTTTTTT,,,,,TTTTTTTT@@@@@@@@++PTTTTTTTTT~~~~~~~TTTTTTTTTTTTT|
+|,,,,,,TTTT,,,::::::::::@@@@@@@@@:::::TTTTT::,,~~~~~~TTTT~~~~~~,,|
+|,,,,,,TTT,,,,,:::::::::@@@@@@@@@@:::::::::::::,,,,~~TTTT~~~~~~~~|
+|,,,,,,,,,,,,:::::::::::@@@@@@@:@@::::::::::::::,,,,,,,~~~~~~~~~~|
+|,,,,,,,,,,,^^,,,,,,,^:::::@@@@,,,,,,,,,,,,,,,^^^,,,,,,,,,~~~~~~~|
+|,,,,,,,,,,,,,,,,,,,,,,::::@@@@,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~~|
+|~,,,,,,,,,,,,,,,,,,,,,,,::@@@@,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~~~|
+|~,,,,,,,,,,,,,,,,,,,,,,,,^::^,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~~|
+|~~,,,,,,,,,,,,,,,,,,,,,,,,,:,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~|
+|~~~,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~|
 Legenda: [ ]/. ceu | = nuvem | * sol | ~ agua | ,:^# terreno | T obj | P portal | + interior | @ heroi
-Portal "entrada_santuario" -> "santuario" | dist=10.2m | tela=(151,58) [ENQUADRADO]
-Obj "pine_tree" @ (-5.8, 0.9, -4.0) | dist=10.5m | tela=(41,89)
-Obj "box" @ (2.4, 2.5, -6.6) | dist=10.9m | tela=(187,57)
-Obj "crystal" @ (3.2, 1.2, -4.6) | dist=9.3m | tela=(207,81)
-Obj "pine_tree" @ (5.8, 1.0, -3.5) | dist=9.4m | tela=(265,89)
-Obj "crystal" @ (-3.2, 1.2, -4.6) | dist=9.6m | tela=(94,81)
+Portal "entrada_santuario" -> "santuario" | dist=9.8m | tela=(151,75) [ENQUADRADO]
+Obj "pine_tree" @ (-5.8, 0.9, -4.0) | dist=10.4m | tela=(39,109)
+Obj "pine_tree" @ (5.8, 1.0, -3.5) | dist=9.3m | tela=(267,111)
+Obj "crystal" @ (3.2, 1.2, -4.6) | dist=9.1m | tela=(208,101)
+Obj "box" @ (0.0, 4.3, -6.7) | dist=10.5m | tela=(151,45)
+Obj "crystal" @ (-3.2, 1.2, -4.6) | dist=9.4m | tela=(93,101)

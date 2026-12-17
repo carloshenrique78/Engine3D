@@ -596,7 +596,11 @@ void spring_arm_update(SpringArmCamera* cam, const Character* ch, World* world, 
 void character_update(Character* ch, World* world, SpringArmCamera* cam, const InputState& in, f32 dt) {
     if (!ch || !world) return;
 
+    ch->frame_events = CHAR_EVT_NONE;
     Vec3 prev_pos = ch->pos;
+    bool was_grounded = ch->grounded;
+    f32 prev_vel_y = ch->vel.y;
+    i32 prev_step_half = static_cast<i32>(ch->gait_phase / PI32);
 
     // Direcao de movimento no plano XZ baseada no yaw da camera
     f32 ref_yaw = cam ? cam->yaw : ch->yaw;
@@ -634,6 +638,7 @@ void character_update(Character* ch, World* world, SpringArmCamera* cam, const I
     if (in.pressed[KEY_SPACE] && ch->grounded) {
         ch->vel.y = ch->phys.jump_speed;
         ch->grounded = false;
+        ch->frame_events |= CHAR_EVT_JUMP;
     }
 
     // Gravidade
@@ -652,12 +657,17 @@ void character_update(Character* ch, World* world, SpringArmCamera* cam, const I
         ch->pos.y = support_y;
         ch->vel.y = 0.0f;
         ch->grounded = true;
+        if (!was_grounded && prev_vel_y < -2.2f) {
+            ch->frame_events |= CHAR_EVT_LAND;
+        }
     } else {
         ch->grounded = false;
     }
 
     // Travessia de portais pelo personagem
-    check_character_portal_crossing(ch, world, cam, prev_pos);
+    if (check_character_portal_crossing(ch, world, cam, prev_pos)) {
+        ch->frame_events |= CHAR_EVT_PORTAL;
+    }
 
     if (cam) {
         ch->pitch = cam->pitch;
@@ -665,6 +675,23 @@ void character_update(Character* ch, World* world, SpringArmCamera* cam, const I
     }
 
     character_update_animation(ch, dt);
+
+    // Dispara som de passo a cada meio ciclo de caminhada/corrida no chao
+    i32 cur_step_half = static_cast<i32>(ch->gait_phase / PI32);
+    f32 horiz_speed = std::sqrt(ch->vel.x * ch->vel.x + ch->vel.z * ch->vel.z);
+    if (ch->grounded && horiz_speed > 0.35f && cur_step_half != prev_step_half) {
+        bool is_ext = (ch->zone >= 0 && ch->zone < static_cast<i32>(world->zone_count))
+            ? world->zones[ch->zone].is_exterior : false;
+        if (!is_ext) {
+            ch->frame_events |= CHAR_EVT_STEP_STONE;
+        } else if (world->terrain.cfg.has_water && ch->pos.y <= world->terrain.cfg.water_level + 0.10f) {
+            ch->frame_events |= CHAR_EVT_STEP_WATER;
+        } else if (ch->pos.y > world->terrain.cfg.height_scale * 0.42f) {
+            ch->frame_events |= CHAR_EVT_STEP_STONE;
+        } else {
+            ch->frame_events |= CHAR_EVT_STEP_GRASS;
+        }
+    }
 }
 
 void character_render(const Character* ch, Renderer3D* r) {

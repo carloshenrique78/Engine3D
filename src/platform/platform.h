@@ -67,6 +67,7 @@ enum KeyCode : u8 {
     KEY_V,
     KEY_Z,
     KEY_R,
+    KEY_M,
     KEY_1,
     KEY_2,
     KEY_3,
@@ -113,3 +114,10 @@ void platform_sleep_ms(u32 ms);
 void platform_init_working_dir();
 void platform_show_error(const char* title, const char* message);
 void platform_attach_console();
+
+struct PlatformAudio;
+using PlatformAudioFillFn = void (*)(i16* dst, i32 frames, void* user);
+
+PlatformAudio* platform_audio_open(Arena* arena, i32 sample_rate, i32 channels, i32 buffer_frames, i32 buffer_count);
+void platform_audio_close(PlatformAudio* audio);
+i32  platform_audio_pump(PlatformAudio* audio, PlatformAudioFillFn fill_fn, void* user);
