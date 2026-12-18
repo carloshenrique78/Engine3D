@@ -119,11 +119,184 @@ Mesh mesh_create_rock(Arena* arena, const char* name) {
     return m;
 }
 
+void mesh_recompute_bounds(Mesh* m) {
+    if (!m) return;
+    if (!m->vertices || m->vertex_count == 0) {
+        m->bounds_min = { 0.0f, 0.0f, 0.0f };
+        m->bounds_max = { 0.0f, 0.0f, 0.0f };
+        return;
+    }
+
+    Vec3 bmin = m->vertices[0];
+    Vec3 bmax = m->vertices[0];
+    for (u32 i = 1; i < m->vertex_count; ++i) {
+        const Vec3& v = m->vertices[i];
+        if (v.x < bmin.x) bmin.x = v.x;
+        if (v.y < bmin.y) bmin.y = v.y;
+        if (v.z < bmin.z) bmin.z = v.z;
+        if (v.x > bmax.x) bmax.x = v.x;
+        if (v.y > bmax.y) bmax.y = v.y;
+        if (v.z > bmax.z) bmax.z = v.z;
+    }
+
+    m->bounds_min = bmin;
+    m->bounds_max = bmax;
+}
+
+
+Mesh mesh_create_sphere(Arena* arena, const char* name, i32 segments) {
+    constexpr i32 MAX_SEG = 48;
+    i32 n = segments;
+    if (n < 1) n = 1;
+    if (n > MAX_SEG) n = MAX_SEG;
+
+    Mesh m{};
+    const char* src_name = (name && name[0] != '\0') ? name : "sphere";
+    size_t name_i = 0;
+    while (src_name[name_i] != '\0' && name_i < sizeof(m.name) - 1) {
+        m.name[name_i] = src_name[name_i];
+        ++name_i;
+    }
+    m.name[name_i] = '\0';
+
+    const u32 v_count = 10u * static_cast<u32>(n) * static_cast<u32>(n) + 2u;
+    const u32 f_count = 20u * static_cast<u32>(n) * static_cast<u32>(n);
+
+    m.vertices = arena_push_array<Vec3>(arena, v_count);
+    m.faces    = arena_push_array<TriFace>(arena, f_count);
+    if (!m.vertices || !m.faces) return m;
+    m.vertex_count = v_count;
+    m.face_count   = f_count;
+
+    // 12 vertices de um icosaedro unitario
+    const f32 phi = 1.6180339887498948f;
+    const Vec3 base_verts[12] = {
+        { -1.0f,  phi,  0.0f }, {  1.0f,  phi,  0.0f }, { -1.0f, -phi,  0.0f }, {  1.0f, -phi,  0.0f },
+        {  0.0f, -1.0f,  phi }, {  0.0f,  1.0f,  phi }, {  0.0f, -1.0f, -phi }, {  0.0f,  1.0f, -phi },
+        {  phi,  0.0f, -1.0f }, {  phi,  0.0f,  1.0f }, { -phi,  0.0f, -1.0f }, { -phi,  0.0f,  1.0f }
+    };
+
+    const i32 base_faces[20][3] = {
+        {  0, 11,  5 }, {  0,  5,  1 }, {  0,  1,  7 }, {  0,  7, 10 }, {  0, 10, 11 },
+        {  1,  5,  9 }, {  5, 11,  4 }, { 11, 10,  2 }, { 10,  7,  6 }, {  7,  1,  8 },
+        {  3,  9,  4 }, {  3,  4,  2 }, {  3,  2,  6 }, {  3,  6,  8 }, {  3,  8,  9 },
+        {  4,  9,  5 }, {  2,  4, 11 }, {  6,  2, 10 }, {  8,  6,  7 }, {  9,  8,  1 }
+    };
+
+    for (u32 i = 0; i < 12; ++i) {
+        m.vertices[i] = vec3_normalize(base_verts[i]);
+    }
+    u32 v_idx = 12;
+    u32 f_idx = 0;
+
+    // Cache das arestas base para garantir que faces vizinhas compartilhem os mesmos indices
+    i32 edge_start[12 * 12];
+    for (i32 i = 0; i < 12 * 12; ++i) edge_start[i] = -1;
+
+    auto get_edge_vert = [&](i32 u, i32 v, i32 t) -> u32 {
+        if (u > v) {
+            i32 tmp = u; u = v; v = tmp;
+            t = n - t;
+        }
+        i32 slot = u * 12 + v;
+        if (edge_start[slot] < 0) {
+            edge_start[slot] = static_cast<i32>(v_idx);
+            Vec3 pu = m.vertices[u];
+            Vec3 pv = m.vertices[v];
+            for (i32 k = 1; k < n; ++k) {
+                f32 s = static_cast<f32>(k) / static_cast<f32>(n);
+                m.vertices[v_idx++] = vec3_normalize({
+                    lerpf(pu.x, pv.x, s),
+                    lerpf(pu.y, pv.y, s),
+                    lerpf(pu.z, pv.z, s)
+                });
+            }
+        }
+        return static_cast<u32>(edge_start[slot] + (t - 1));
+    };
+
+    auto push_face = [&](u32 i0, u32 i1, u32 i2) {
+        Vec3 p0 = m.vertices[i0];
+        Vec3 p1 = m.vertices[i1];
+        Vec3 p2 = m.vertices[i2];
+        Vec3 normal = vec3_cross(vec3_sub(p1, p0), vec3_sub(p2, p0));
+        Vec3 centroid = vec3_add(vec3_add(p0, p1), p2);
+        if (vec3_dot(normal, centroid) < 0.0f) {
+            u32 tmp = i1; i1 = i2; i2 = tmp;
+        }
+        m.faces[f_idx++] = TriFace{ i0, i1, i2, ColorRGB{ 255, 255, 255 } };
+    };
+
+    u32 grid[(MAX_SEG + 1) * (MAX_SEG + 1)]{};
+    const i32 stride = n + 1;
+
+    for (i32 bf = 0; bf < 20; ++bf) {
+        i32 a = base_faces[bf][0];
+        i32 b = base_faces[bf][1];
+        i32 c_vert = base_faces[bf][2];
+
+        for (i32 r = 0; r <= n; ++r) {
+            for (i32 c = 0; c <= r; ++c) {
+                u32 idx = 0;
+                if (r == 0 && c == 0) {
+                    idx = static_cast<u32>(a);
+                } else if (r == n && c == 0) {
+                    idx = static_cast<u32>(b);
+                } else if (r == n && c == n) {
+                    idx = static_cast<u32>(c_vert);
+                } else if (c == 0) {
+                    idx = get_edge_vert(a, b, r);
+                } else if (c == r) {
+                    idx = get_edge_vert(a, c_vert, r);
+                } else if (r == n) {
+                    idx = get_edge_vert(b, c_vert, c);
+                } else {
+                    f32 w_b = static_cast<f32>(r - c) / static_cast<f32>(n);
+                    f32 w_c = static_cast<f32>(c) / static_cast<f32>(n);
+                    f32 w_a = 1.0f - w_b - w_c;
+                    Vec3 pa = m.vertices[a];
+                    Vec3 pb = m.vertices[b];
+                    Vec3 pc = m.vertices[c_vert];
+                    idx = v_idx++;
+                    m.vertices[idx] = vec3_normalize({
+                        pa.x * w_a + pb.x * w_b + pc.x * w_c,
+                        pa.y * w_a + pb.y * w_b + pc.y * w_c,
+                        pa.z * w_a + pb.z * w_b + pc.z * w_c
+                    });
+                }
+                grid[r * stride + c] = idx;
+            }
+        }
+
+        for (i32 r = 0; r < n; ++r) {
+            for (i32 c = 0; c <= r; ++c) {
+                push_face(grid[r * stride + c],
+                          grid[(r + 1) * stride + c],
+                          grid[(r + 1) * stride + (c + 1)]);
+            }
+            for (i32 c = 0; c < r; ++c) {
+                push_face(grid[r * stride + c],
+                          grid[(r + 1) * stride + (c + 1)],
+                          grid[r * stride + (c + 1)]);
+            }
+        }
+    }
+
+    mesh_recompute_bounds(&m);
+    return m;
+}
+
+
 void register_builtin_meshes(Arena* arena, Mesh* meshes, u32* mesh_count, u32 max_meshes) {
     if (!meshes || !mesh_count) return;
     if (*mesh_count < max_meshes) meshes[(*mesh_count)++] = mesh_create_box(arena, "box");
     if (*mesh_count < max_meshes) meshes[(*mesh_count)++] = mesh_create_ground_grid(arena, "ground", 16);
     if (*mesh_count < max_meshes) meshes[(*mesh_count)++] = mesh_create_rock(arena, "rock");
+    if (*mesh_count < max_meshes) {
+        // 10 = 2.000 tris (seguro em 1 tile 32x32); teste 14 (3.920) ou 16 (5.120) para ver o limite
+        meshes[(*mesh_count)++] = mesh_create_sphere(arena, "sphere", 10);
+    }
+
 }
 
 bool parse_rgb(Lexer* lex, ColorRGB* out) {

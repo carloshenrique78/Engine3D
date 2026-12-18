@@ -28,4 +28,4 @@ else()
     target_compile_options(engine3d PRIVATE -Wall -Wextra -O3 -march=native -static -mwindows)
 endif()
 
-target_link_libraries(engine3d PRIVATE user32 gdi32 winmm)
+target_link_libraries(engine3d PRIVATE user32 gdi32 winmm psapi pdh)

@@ -4,6 +4,7 @@
 
 | Comando | Descrição |
 | :--- | :--- |
+| `.\build.bat` | Compila o código e gera o arquivo `engine3d.exe` |
 | `build\engine3d.exe` | Inicia o jogo/engine em modo janela interativa |
 | `build\engine3d.exe --test` | Executa a suíte completa de testes automatizados no console |
 | `build\engine3d.exe --headless` | Simula 60 frames sem abrir janela e exporta `build/headless_frame.ppm` e `build/headless_frame.txt` |

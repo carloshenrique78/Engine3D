@@ -96,6 +96,10 @@ zone "exterior" {
         ambient 0.28
     }
 
+    # Esfera geodésica apoiada no topo do telhado (y = 4.55 + raio 1.25 = 5.8)
+    object { mesh "sphere" pos 0.0 5.8 -6.7 scale 1.25 1.25 1.25 color 225 232 248 }
+
+
     # Fachada de pedra do Santuario no plato (0, 1.0, -6.0)
     object { mesh "box" pos -2.4 2.5 -6.6 scale 2.4 3.2 2.4 color 150 146 138 }
     object { mesh "box" pos  2.4 2.5 -6.6 scale 2.4 3.2 2.4 color 150 146 138 }

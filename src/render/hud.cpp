@@ -3,68 +3,72 @@
 #include <cstring>
 #include <algorithm>
 
-// Fonte compacta 3x5: "standart"
+// Fonte compacta 3x5: "standart" (1 = pixel aceso, 0 = pixel vazio)
 static constexpr BitmapGlyph GLYPHS_STANDART_3X5[] = {
-    { ' ', { 0x0, 0x0, 0x0, 0x0, 0x0 } },
-    { '0', { 0x7, 0x5, 0x5, 0x5, 0x7 } },
-    { '1', { 0x2, 0x6, 0x2, 0x2, 0x7 } },
-    { '2', { 0x7, 0x1, 0x7, 0x4, 0x7 } },
-    { '3', { 0x7, 0x1, 0x3, 0x1, 0x7 } },
-    { '4', { 0x5, 0x5, 0x7, 0x1, 0x1 } },
-    { '5', { 0x7, 0x4, 0x7, 0x1, 0x7 } },
-    { '6', { 0x7, 0x4, 0x7, 0x5, 0x7 } },
-    { '7', { 0x7, 0x1, 0x1, 0x2, 0x2 } },
-    { '8', { 0x7, 0x5, 0x7, 0x5, 0x7 } },
-    { '9', { 0x7, 0x5, 0x7, 0x1, 0x7 } },
-    { 'A', { 0x2, 0x5, 0x7, 0x5, 0x5 } },
-    { 'B', { 0x6, 0x5, 0x6, 0x5, 0x6 } },
-    { 'C', { 0x3, 0x4, 0x4, 0x4, 0x3 } },
-    { 'D', { 0x6, 0x5, 0x5, 0x5, 0x6 } },
-    { 'E', { 0x7, 0x4, 0x6, 0x4, 0x7 } },
-    { 'F', { 0x7, 0x4, 0x6, 0x4, 0x4 } },
-    { 'G', { 0x3, 0x4, 0x5, 0x5, 0x3 } },
-    { 'H', { 0x5, 0x5, 0x7, 0x5, 0x5 } },
-    { 'I', { 0x7, 0x2, 0x2, 0x2, 0x7 } },
-    { 'J', { 0x1, 0x1, 0x1, 0x5, 0x2 } },
-    { 'K', { 0x5, 0x5, 0x6, 0x5, 0x5 } },
-    { 'L', { 0x4, 0x4, 0x4, 0x4, 0x7 } },
-    { 'M', { 0x5, 0x7, 0x7, 0x5, 0x5 } },
-    { 'N', { 0x6, 0x5, 0x5, 0x5, 0x5 } },
-    { 'O', { 0x2, 0x5, 0x5, 0x5, 0x2 } },
-    { 'P', { 0x6, 0x5, 0x6, 0x4, 0x4 } },
-    { 'Q', { 0x2, 0x5, 0x5, 0x7, 0x3 } },
-    { 'R', { 0x6, 0x5, 0x6, 0x5, 0x5 } },
-    { 'S', { 0x3, 0x4, 0x2, 0x1, 0x6 } },
-    { 'T', { 0x7, 0x2, 0x2, 0x2, 0x2 } },
-    { 'U', { 0x5, 0x5, 0x5, 0x5, 0x7 } },
-    { 'V', { 0x5, 0x5, 0x5, 0x5, 0x2 } },
-    { 'W', { 0x5, 0x5, 0x7, 0x7, 0x5 } },
-    { 'X', { 0x5, 0x5, 0x2, 0x5, 0x5 } },
-    { 'Y', { 0x5, 0x5, 0x2, 0x2, 0x2 } },
-    { 'Z', { 0x7, 0x1, 0x2, 0x4, 0x7 } },
-    { ':', { 0x0, 0x2, 0x0, 0x2, 0x0 } },
-    { '.', { 0x0, 0x0, 0x0, 0x0, 0x2 } },
-    { ',', { 0x0, 0x0, 0x0, 0x2, 0x4 } },
-    { '-', { 0x0, 0x0, 0x7, 0x0, 0x0 } },
-    { '+', { 0x0, 0x2, 0x7, 0x2, 0x0 } },
-    { '/', { 0x1, 0x1, 0x2, 0x4, 0x4 } },
-    { '(', { 0x1, 0x2, 0x2, 0x2, 0x1 } },
-    { ')', { 0x4, 0x2, 0x2, 0x2, 0x4 } },
-    { '[', { 0x3, 0x2, 0x2, 0x2, 0x3 } },
-    { ']', { 0x6, 0x2, 0x2, 0x2, 0x6 } },
-    { '|', { 0x2, 0x2, 0x2, 0x2, 0x2 } },
-    { '%', { 0x5, 0x1, 0x2, 0x4, 0x5 } },
-    { '>', { 0x4, 0x2, 0x1, 0x2, 0x4 } },
-    { '!', { 0x2, 0x2, 0x2, 0x0, 0x2 } },
-    { '_', { 0x0, 0x0, 0x0, 0x0, 0x7 } }
+    { ' ', { 0b000, 0b000, 0b000, 0b000, 0b000 } },
+    { '0', { 0b111, 0b101, 0b101, 0b101, 0b111 } },
+    { '1', { 0b010, 0b110, 0b010, 0b010, 0b111 } },
+    { '2', { 0b111, 0b001, 0b111, 0b100, 0b111 } },
+    { '3', { 0b111, 0b001, 0b011, 0b001, 0b111 } },
+    { '4', { 0b101, 0b101, 0b111, 0b001, 0b001 } },
+    { '5', { 0b111, 0b100, 0b111, 0b001, 0b111 } },
+    { '6', { 0b111, 0b100, 0b111, 0b101, 0b111 } },
+    { '7', { 0b111, 0b001, 0b001, 0b010, 0b010 } },
+    { '8', { 0b111, 0b101, 0b111, 0b101, 0b111 } },
+    { '9', { 0b111, 0b101, 0b111, 0b001, 0b111 } },
+    { 'A', { 0b111,     // # # #
+             0b101,     // # . #
+             0b111,     // # # #
+             0b101,     // # . #
+             0b101 } }, // # . #
+    { 'B', { 0b110, 0b101, 0b110, 0b101, 0b110 } },
+    { 'C', { 0b011, 0b100, 0b100, 0b100, 0b011 } },
+    { 'D', { 0b110, 0b101, 0b101, 0b101, 0b110 } },
+    { 'E', { 0b111, 0b100, 0b110, 0b100, 0b111 } },
+    { 'F', { 0b111, 0b100, 0b110, 0b100, 0b100 } },
+    { 'G', { 0b011, 0b100, 0b101, 0b101, 0b011 } },
+    { 'H', { 0b101, 0b101, 0b111, 0b101, 0b101 } },
+    { 'I', { 0b111, 0b010, 0b010, 0b010, 0b111 } },
+    { 'J', { 0b001, 0b001, 0b001, 0b101, 0b010 } },
+    { 'K', { 0b101, 0b101, 0b110, 0b101, 0b101 } },
+    { 'L', { 0b100, 0b100, 0b100, 0b100, 0b111 } },
+    { 'M', { 0b101, 0b111, 0b111, 0b101, 0b101 } },
+    { 'N', { 0b110, 0b101, 0b101, 0b101, 0b101 } },
+    { 'O', { 0b010, 0b101, 0b101, 0b101, 0b010 } },
+    { 'P', { 0b111, 0b101, 0b111, 0b100, 0b100 } },
+    { 'Q', { 0b010, 0b101, 0b101, 0b111, 0b011 } },
+    { 'R', { 0b111, 0b101, 0b110, 0b101, 0b101 } },
+    { 'S', { 0b111, 0b100, 0b010, 0b001, 0b111 } },
+    { 'T', { 0b111, 0b010, 0b010, 0b010, 0b010 } },
+    { 'U', { 0b101, 0b101, 0b101, 0b101, 0b111 } },
+    { 'V', { 0b101, 0b101, 0b101, 0b101, 0b010 } },
+    { 'W', { 0b101, 0b101, 0b111, 0b111, 0b101 } },
+    { 'X', { 0b101, 0b101, 0b010, 0b101, 0b101 } },
+    { 'Y', { 0b101, 0b101, 0b010, 0b010, 0b010 } },
+    { 'Z', { 0b111, 0b001, 0b010, 0b100, 0b111 } },
+    { ':', { 0b000, 0b010, 0b000, 0b010, 0b000 } },
+    { '.', { 0b000, 0b000, 0b000, 0b000, 0b010 } },
+    { ',', { 0b000, 0b000, 0b000, 0b010, 0b100 } },
+    { '-', { 0b000, 0b000, 0b111, 0b000, 0b000 } },
+    { '+', { 0b000, 0b010, 0b111, 0b010, 0b000 } },
+    { '/', { 0b001, 0b001, 0b010, 0b100, 0b100 } },
+    { '(', { 0b001, 0b010, 0b010, 0b010, 0b001 } },
+    { ')', { 0b100, 0b010, 0b010, 0b010, 0b100 } },
+    { '[', { 0b011, 0b010, 0b010, 0b010, 0b011 } },
+    { ']', { 0b110, 0b010, 0b010, 0b010, 0b110 } },
+    { '|', { 0b010, 0b010, 0b010, 0b010, 0b010 } },
+    { '%', { 0b101, 0b001, 0b010, 0b100, 0b101 } },
+    { '>', { 0b100, 0b010, 0b001, 0b010, 0b100 } },
+    { '!', { 0b010, 0b010, 0b010, 0b000, 0b010 } },
+    { '_', { 0b000, 0b000, 0b000, 0b000, 0b111 } }
 };
 
 static constexpr BitmapFont FONT_STANDART = {
     "standart",
-    3,
-    5,
-    4,
-    7,
+    3, // width
+    5, // height
+    4, // advance_x (3px glifo + 1px espaco)
+    7, // line_height (5px glifo + 2px entre linhas)
     GLYPHS_STANDART_3X5,
     static_cast<u32>(sizeof(GLYPHS_STANDART_3X5) / sizeof(GLYPHS_STANDART_3X5[0]))
 };
@@ -111,7 +115,8 @@ static const u8* find_glyph_rows(const BitmapFont* font, char c) {
 static void draw_glyph(Framebuffer* fb, const BitmapFont* font, i32 x, i32 y, char ch, u32 color) {
     const BitmapFont* f = font ? font : &FONT_STANDART;
     const u8* rows = find_glyph_rows(f, ch);
-    for (i32 ry = 0; ry < f->height; ++ry) {
+    const i32 h = std::min(f->height, 8);
+    for (i32 ry = 0; ry < h; ++ry) {
         i32 py = y + ry;
         if (py < 0 || py >= fb->height) continue;
         u8 bits = rows[ry];
@@ -190,7 +195,6 @@ void hud_draw_text_rich(Framebuffer* fb, i32 x, i32 y, const char* text, u32 col
     const BitmapFont* base_font = hud_find_font(default_font);
     const BitmapFont* cur_font = base_font;
 
-    // Descobre a maior altura na linha para alinhar fontes diferentes pela base (baseline)
     i32 max_h = base_font->height;
     for (const char* scan = text; *scan; ) {
         const BitmapFont* switched = nullptr;
@@ -247,6 +251,14 @@ static void fill_rect_alpha(Framebuffer* fb, i32 x0, i32 y0, i32 w, i32 h, u8 r,
     }
 }
 
+static void draw_rect_border_alpha(Framebuffer* fb, i32 x, i32 y, i32 w, i32 h, u8 r, u8 g, u8 b, u8 alpha) {
+    if (w < 2 || h < 2) return;
+    fill_rect_alpha(fb, x, y, w, 1, r, g, b, alpha);                 // Topo
+    fill_rect_alpha(fb, x, y + h - 1, w, 1, r, g, b, alpha);         // Base
+    fill_rect_alpha(fb, x, y + 1, 1, h - 2, r, g, b, alpha);         // Esquerda
+    fill_rect_alpha(fb, x + w - 1, y + 1, 1, h - 2, r, g, b, alpha); // Direita
+}
+
 void hud_draw(
     const HudState* hud,
     const World* world,
@@ -267,71 +279,94 @@ void hud_draw(
     const char* zname = (world->active_zone >= 0 && world->active_zone < static_cast<i32>(world->zone_count))
         ? world->zones[world->active_zone].name : "?";
 
-    char line1[128]{};
-    char line2[128]{};
-    char line3[160]{};
-
-    i32 max_w = 0;
-    i32 line_count = 0;
-
-    if (hud->visible) {
-        if (hud->free_cam_mode) {
-            std::snprintf(line1, sizeof(line1),
-                          "FPS:%.1f | ZONA:%s | CAM:LIVRE | SOM:%s",
-                          hud->fps, zname, hud->audio_enabled ? "ON" : "OFF");
-            std::snprintf(line2, sizeof(line2),
-                          "POS (%.1f,%.1f,%.1f) | [T]HUD [M]SOM [C]CAM [TAB]ED",
-                          world->camera.pos.x, world->camera.pos.y, world->camera.pos.z);
-        } else {
-            f32 dist = spring_cam ? spring_cam->current_dist : 0.0f;
-            const char* st_name = hero ? character_state_name(hero->state) : "IDLE";
-            Vec3 p = hero ? hero->pos : world->camera.pos;
-
-            std::snprintf(line1, sizeof(line1),
-                          "FPS:%.1f | ZONA:%s | CAM:OMBRO(%.1fM) | SOM:%s",
-                          hud->fps, zname, dist, hud->audio_enabled ? "ON" : "OFF");
-            std::snprintf(line2, sizeof(line2),
-                          "HEROI:%s (%.1f,%.1f,%.1f) | [T]HUD [M]SOM [C]CAM [TAB]ED",
-                          st_name, p.x, p.y, p.z);
-        }
-
-
-        max_w = std::max(hud_measure_text_rich(line1, active_font_name),
-                         hud_measure_text_rich(line2, active_font_name));
-        line_count = 2;
-    }
-
-    if (has_status) {
-        std::snprintf(line3, sizeof(line3), "> %s", editor->status_msg);
-        max_w = std::max(max_w, hud_measure_text_rich(line3, active_font_name));
-        line_count++;
-    }
-
-    const i32 box_x = 2;
-    const i32 box_y = 2;
-    const i32 pad_x = 3;
-    const i32 pad_y = 2;
-    const i32 line_h = font->line_height;
-
-    i32 box_w = std::min(fb->width - 4, max_w + pad_x * 2);
-    i32 box_h = pad_y * 2 + line_count * line_h - (line_h - font->height);
-
-    fill_rect_alpha(fb, box_x, box_y, box_w, box_h, 42, 58, 76, 224);
-    fill_rect_alpha(fb, box_x, box_y + box_h, box_w, 1, 76, 102, 130, 220);
-
-    i32 cur_y = box_y + pad_y;
     const u32 text_white = rgb_pack(245, 248, 252);
     const u32 text_cyan  = rgb_pack(165, 225, 245);
     const u32 text_warn  = rgb_pack(255, 232, 145);
 
+    struct HudLine {
+        char text[96];
+        u32 color;
+    };
+
+    constexpr i32 MAX_HUD_LINES = 12;
+    HudLine lines[MAX_HUD_LINES]{};
+    i32 line_count = 0;
+
     if (hud->visible) {
-        hud_draw_text_rich(fb, box_x + pad_x, cur_y, line1, text_white, active_font_name);
-        cur_y += line_h;
-        hud_draw_text_rich(fb, box_x + pad_x, cur_y, line2, text_cyan, active_font_name);
-        cur_y += line_h;
+        std::snprintf(lines[line_count].text, sizeof(lines[0].text), "FPS: %.1f", hud->fps);
+        lines[line_count++].color = text_white;
+
+        std::snprintf(lines[line_count].text, sizeof(lines[0].text), "RAM: %.1fMB", hud->sys.ram_mb);
+        lines[line_count++].color = text_white;
+
+        std::snprintf(lines[line_count].text, sizeof(lines[0].text), "CPU: %.1f%%", hud->sys.cpu_percent);
+        lines[line_count++].color = text_white;
+
+        if (hud->sys.cpu_temp_valid) {
+            if (hud->sys.cpu_temp_is_igpu) {
+                std::snprintf(lines[line_count].text, sizeof(lines[0].text), "IGPU: %.1fC", hud->sys.cpu_temp_c);
+            } else {
+                std::snprintf(lines[line_count].text, sizeof(lines[0].text), "TEMP: %.1fC", hud->sys.cpu_temp_c);
+            }
+            lines[line_count++].color = (hud->sys.cpu_temp_c >= 80.0f) ? text_warn : text_white;
+        } else {
+            std::snprintf(lines[line_count].text, sizeof(lines[0].text), "TEMP: N/A");
+            lines[line_count++].color = text_white;
+        }
+
+
+        std::snprintf(lines[line_count].text, sizeof(lines[0].text), "ZONA: %s", zname);
+        lines[line_count++].color = text_white;
+
+        if (hud->free_cam_mode) {
+            std::snprintf(lines[line_count].text, sizeof(lines[0].text), "CAM: LIVRE");
+        } else {
+            f32 dist = spring_cam ? spring_cam->current_dist : 0.0f;
+            std::snprintf(lines[line_count].text, sizeof(lines[0].text), "CAM: OMBRO (%.1fM)", dist);
+        }
+        lines[line_count++].color = text_white;
+
+        std::snprintf(lines[line_count].text, sizeof(lines[0].text), "SOM: %s", hud->audio_enabled ? "ATIVADO" : "MUDO");
+        lines[line_count++].color = text_white;
+
+        if (!hud->free_cam_mode) {
+            const char* st_name = hero ? character_state_name(hero->state) : "IDLE";
+            std::snprintf(lines[line_count].text, sizeof(lines[0].text), "HEROI: %s", st_name);
+            lines[line_count++].color = text_cyan;
+        }
+
+        Vec3 p = (!hud->free_cam_mode && hero) ? hero->pos : world->camera.pos;
+        std::snprintf(lines[line_count].text, sizeof(lines[0].text), "POS: (%.1f,%.1f,%.1f)", p.x, p.y, p.z);
+        lines[line_count++].color = text_cyan;
     }
 
-    if (has_status) {
-        hud_draw_text_rich(fb, box_x + pad_x, cur_y, line3, text_warn, active_font_name);
+    if (has_status && line_count < MAX_HUD_LINES) {
+        std::snprintf(lines[line_count].text, sizeof(lines[0].text), "> %s", editor->status_msg);
+        lines[line_count++].color = text_warn;
+    }
+
+    i32 max_w = 0;
+    for (i32 i = 0; i < line_count; ++i) {
+        max_w = std::max(max_w, hud_measure_text_rich(lines[i].text, active_font_name));
+    }
+
+    const i32 box_x = 4;
+    const i32 box_y = 4;
+    const i32 pad_x = 4;
+    const i32 pad_y = 3;
+    const i32 line_h = font->line_height;
+
+    i32 box_w = std::min(fb->width - 8, max_w + pad_x * 2);
+    i32 box_h = pad_y * 2 + line_count * line_h - (line_h - font->height);
+
+    // Moldura externa escura, borda interna clara e preenchimento semitransparente
+    draw_rect_border_alpha(fb, box_x - 1, box_y - 1, box_w + 2, box_h + 2, 20, 28, 38, 220);
+    draw_rect_border_alpha(fb, box_x, box_y, box_w, box_h, 98, 128, 158, 238);
+    fill_rect_alpha(fb, box_x + 1, box_y + 1, box_w - 2, box_h - 2, 38, 52, 68, 226);
+
+    i32 cur_y = box_y + pad_y;
+    for (i32 i = 0; i < line_count; ++i) {
+        hud_draw_text_rich(fb, box_x + pad_x, cur_y, lines[i].text, lines[i].color, active_font_name);
+        cur_y += line_h;
     }
 }

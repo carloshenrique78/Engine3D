@@ -121,3 +121,14 @@ using PlatformAudioFillFn = void (*)(i16* dst, i32 frames, void* user);
 PlatformAudio* platform_audio_open(Arena* arena, i32 sample_rate, i32 channels, i32 buffer_frames, i32 buffer_count);
 void platform_audio_close(PlatformAudio* audio);
 i32  platform_audio_pump(PlatformAudio* audio, PlatformAudioFillFn fill_fn, void* user);
+
+struct SystemStats {
+    f32 ram_mb = 0.0f;           // RAM fisica usada pelo processo (MB)
+    f32 cpu_percent = 0.0f;      // Uso total de CPU do sistema (0..100%)
+    f32 cpu_temp_c = 0.0f;       // Temperatura da CPU em Celsius (se disponivel)
+    bool cpu_temp_valid = false; // true se o sensor ACPI respondeu
+    bool cpu_temp_is_igpu = false;// true se a leitura veio da GPU integrada (fallback)
+};
+
+void platform_query_system_stats(SystemStats* out);
+void platform_sys_stats_shutdown();

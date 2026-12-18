@@ -3,6 +3,15 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <psapi.h>
+#include <pdh.h>
+#include <pdhmsg.h>
+
+#ifdef _MSC_VER
+#pragma comment(lib, "psapi.lib")
+#pragma comment(lib, "pdh.lib")
+#endif
+
 #include <mmsystem.h>
 
 #include "platform.h"
@@ -401,4 +410,472 @@ i32 platform_audio_pump(PlatformAudio* audio, PlatformAudioFillFn fill_fn, void*
         }
     }
     return submitted;
+}
+
+// Estruturas e constantes WDDM (d3dkmthk.h) para consultar a temperatura sem depender do WDK
+using D3DKMT_HANDLE = UINT32;
+
+struct D3DKMT_ADAPTERINFO {
+    D3DKMT_HANDLE hAdapter;
+    LUID          AdapterLuid;
+    UINT32        NumOfSources;
+    BOOL          bPresentMoveRegionsPreferred;
+};
+
+struct D3DKMT_ENUMADAPTERS2 {
+    ULONG               NumAdapters;
+    D3DKMT_ADAPTERINFO* pAdapters;
+};
+
+struct D3DKMT_CLOSEADAPTER {
+    D3DKMT_HANDLE hAdapter;
+};
+
+struct D3DKMT_QUERYADAPTERINFO {
+    D3DKMT_HANDLE hAdapter;
+    UINT32        Type;
+    void*         pPrivateDriverData;
+    UINT32        PrivateDriverDataSize;
+};
+
+struct D3DKMT_ADAPTERREGISTRYINFO {
+    WCHAR AdapterString[260];
+    WCHAR BiosString[260];
+    WCHAR DacType[260];
+    WCHAR ChipType[260];
+};
+
+struct D3DKMT_ADAPTER_PERFDATA {
+    UINT32 PhysicalAdapterIndex;
+    UINT64 MemoryFrequency;
+    UINT64 MaxMemoryFrequency;
+    UINT64 MaxMemoryFrequencyOC;
+    UINT64 MemoryBandwidth;
+    UINT64 PCIEBandwidth;
+    UINT32 FanRPM;
+    UINT32 Power;
+    UINT32 Temperature; // Em decimos de grau Celsius (ex.: 485 = 48.5 C)
+    UCHAR  PowerStateOverride;
+};
+
+constexpr UINT32 KMTQAITYPE_ADAPTERREGISTRYINFO = 8;
+constexpr UINT32 KMTQAITYPE_ADAPTERTYPE         = 15;
+constexpr UINT32 KMTQAITYPE_ADAPTERPERFDATA     = 62;
+
+constexpr UINT32 ADAPTER_TYPE_RENDER_SUPPORTED  = 1u << 0;
+constexpr UINT32 ADAPTER_TYPE_SOFTWARE_DEVICE   = 1u << 2;
+constexpr UINT32 ADAPTER_TYPE_HYBRID_DISCRETE   = 1u << 4;
+constexpr UINT32 ADAPTER_TYPE_HYBRID_INTEGRATED = 1u << 5;
+
+using PFN_D3DKMTEnumAdapters2    = LONG (APIENTRY*)(D3DKMT_ENUMADAPTERS2*);
+using PFN_D3DKMTQueryAdapterInfo = LONG (APIENTRY*)(const D3DKMT_QUERYADAPTERINFO*);
+using PFN_D3DKMTCloseAdapter     = LONG (APIENTRY*)(const D3DKMT_CLOSEADAPTER*);
+
+static struct Win32SysStatsState {
+    bool cpu_initialized = false;
+    u64 prev_idle = 0;
+    u64 prev_kernel = 0;
+    u64 prev_user = 0;
+    f32 last_cpu_percent = 0.0f;
+
+    bool temp_attempted = false;
+    PDH_HQUERY temp_query = nullptr;
+    PDH_HCOUNTER temp_counter = nullptr;
+
+    bool igpu_attempted = false;
+    PFN_D3DKMTQueryAdapterInfo fn_query_adapter = nullptr;
+    PFN_D3DKMTCloseAdapter     fn_close_adapter = nullptr;
+    D3DKMT_HANDLE igpu_adapter = 0;
+} g_sys_stats{};
+
+static u64 filetime_to_u64(const FILETIME& ft) {
+    return (static_cast<u64>(ft.dwHighDateTime) << 32) | static_cast<u64>(ft.dwLowDateTime);
+}
+
+static bool query_acpi_thermal_celsius(f32* out_celsius) {
+    if (!g_sys_stats.temp_attempted) {
+        g_sys_stats.temp_attempted = true;
+        if (PdhOpenQueryA(nullptr, 0, &g_sys_stats.temp_query) == ERROR_SUCCESS) {
+            if (PdhAddEnglishCounterA(
+                    g_sys_stats.temp_query,
+                    "\\Thermal Zone Information(*)\\Temperature",
+                    0,
+                    &g_sys_stats.temp_counter
+                ) != ERROR_SUCCESS) {
+                PdhCloseQuery(g_sys_stats.temp_query);
+                g_sys_stats.temp_query = nullptr;
+                g_sys_stats.temp_counter = nullptr;
+            }
+        }
+    }
+
+    if (!g_sys_stats.temp_query || !g_sys_stats.temp_counter) {
+        return false;
+    }
+
+    if (PdhCollectQueryData(g_sys_stats.temp_query) != ERROR_SUCCESS) {
+        return false;
+    }
+
+    alignas(PDH_FMT_COUNTERVALUE_ITEM_A) u8 raw_buf[4096]{};
+    DWORD buf_size = 0;
+    DWORD item_count = 0;
+    PDH_STATUS st = PdhGetFormattedCounterArrayA(
+        g_sys_stats.temp_counter, PDH_FMT_DOUBLE, &buf_size, &item_count, nullptr
+    );
+    if (st != static_cast<PDH_STATUS>(PDH_MORE_DATA) || buf_size == 0 || buf_size > sizeof(raw_buf)) {
+        return false;
+    }
+
+    auto* items = reinterpret_cast<PDH_FMT_COUNTERVALUE_ITEM_A*>(raw_buf);
+    st = PdhGetFormattedCounterArrayA(
+        g_sys_stats.temp_counter, PDH_FMT_DOUBLE, &buf_size, &item_count, items
+    );
+    if (st != ERROR_SUCCESS) {
+        return false;
+    }
+
+    bool found = false;
+    f32 max_c = 0.0f;
+    for (DWORD i = 0; i < item_count; ++i) {
+        DWORD cst = items[i].FmtValue.CStatus;
+        if (cst != PDH_CSTATUS_VALID_DATA && cst != PDH_CSTATUS_NEW_DATA) continue;
+
+        double val = items[i].FmtValue.doubleValue;
+        // Alguns drivers reportam decimos de Kelvin em vez de Kelvin inteiros
+        if (val > 1000.0 && val < 4200.0) {
+            val *= 0.1;
+        }
+        if (val > 250.0 && val < 420.0) {
+            f32 celsius = static_cast<f32>(val - 273.15);
+            if (!found || celsius > max_c) {
+                max_c = celsius;
+                found = true;
+            }
+        }
+    }
+
+    if (found && out_celsius) {
+        *out_celsius = max_c;
+    }
+    return found;
+}
+
+static char ascii_lower_ch(char c) {
+    return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+}
+
+static bool wstr_contains_ci(const WCHAR* hay, const char* needle) {
+    if (!hay || !needle || needle[0] == '\0') return false;
+    for (size_t i = 0; hay[i] != L'\0'; ++i) {
+        size_t j = 0;
+        while (needle[j] != '\0' && hay[i + j] != L'\0') {
+            WCHAR hc = hay[i + j];
+            if (hc > 127) break;
+            if (ascii_lower_ch(static_cast<char>(hc)) != ascii_lower_ch(needle[j])) break;
+            ++j;
+        }
+        if (needle[j] == '\0') return true;
+    }
+    return false;
+}
+
+static void wstr_to_ascii_buf(const WCHAR* src, char* dst, size_t dst_cap) {
+    if (!dst || dst_cap == 0) return;
+    size_t i = 0;
+    if (src) {
+        for (; src[i] != L'\0' && i + 1 < dst_cap; ++i) {
+            WCHAR c = src[i];
+            dst[i] = (c >= 32 && c <= 126) ? static_cast<char>(c) : '?';
+        }
+    }
+    dst[i] = '\0';
+}
+
+static bool read_adapter_temp_celsius(
+    PFN_D3DKMTQueryAdapterInfo fn_query,
+    D3DKMT_HANDLE h_adapter,
+    f32* out_celsius,
+    LONG* out_status = nullptr,
+    UINT32* out_raw_temp = nullptr,
+    UINT32* out_power = nullptr,
+    UINT32* out_fan_rpm = nullptr
+) {
+    static_assert(sizeof(D3DKMT_ADAPTER_PERFDATA) == 64, "Layout inesperado em D3DKMT_ADAPTER_PERFDATA");
+
+    D3DKMT_ADAPTER_PERFDATA perf{};
+    perf.PhysicalAdapterIndex = 0;
+
+    D3DKMT_QUERYADAPTERINFO qi{};
+    qi.hAdapter = h_adapter;
+    qi.Type = KMTQAITYPE_ADAPTERPERFDATA;
+    qi.pPrivateDriverData = &perf;
+    qi.PrivateDriverDataSize = sizeof(perf);
+
+    LONG st = fn_query(&qi);
+    if (out_status)   *out_status = st;
+    if (out_raw_temp) *out_raw_temp = perf.Temperature;
+    if (out_power)    *out_power = perf.Power;
+    if (out_fan_rpm)  *out_fan_rpm = perf.FanRPM;
+
+    if (st != 0) return false;
+
+    f32 c = 0.0f;
+    // WDDM especifica deci-Celsius (ex.: 455 = 45.5 C); alguns drivers reportam Celsius inteiro
+    if (perf.Temperature >= 150 && perf.Temperature <= 1500) {
+        c = static_cast<f32>(perf.Temperature) * 0.1f;
+    } else if (perf.Temperature >= 15 && perf.Temperature <= 115) {
+        c = static_cast<f32>(perf.Temperature);
+    } else {
+        return false;
+    }
+
+    if (out_celsius) *out_celsius = c;
+    return true;
+}
+
+static bool query_igpu_temp_celsius(f32* out_celsius) {
+    if (!g_sys_stats.igpu_attempted) {
+        g_sys_stats.igpu_attempted = true;
+
+        FILE* dbg = std::fopen("build/temp_debug.txt", "w");
+        HMODULE gdi = GetModuleHandleA("gdi32.dll");
+        if (!gdi) {
+            if (dbg) { std::fprintf(dbg, "gdi32.dll nao encontrada\n"); std::fclose(dbg); }
+            return false;
+        }
+
+        auto fn_enum = reinterpret_cast<PFN_D3DKMTEnumAdapters2>(
+            reinterpret_cast<void*>(GetProcAddress(gdi, "D3DKMTEnumAdapters2"))
+        );
+        g_sys_stats.fn_query_adapter = reinterpret_cast<PFN_D3DKMTQueryAdapterInfo>(
+            reinterpret_cast<void*>(GetProcAddress(gdi, "D3DKMTQueryAdapterInfo"))
+        );
+        g_sys_stats.fn_close_adapter = reinterpret_cast<PFN_D3DKMTCloseAdapter>(
+            reinterpret_cast<void*>(GetProcAddress(gdi, "D3DKMTCloseAdapter"))
+        );
+
+        if (!fn_enum || !g_sys_stats.fn_query_adapter || !g_sys_stats.fn_close_adapter) {
+            if (dbg) {
+                std::fprintf(dbg, "Funcoes D3DKMT ausentes: enum=%d query=%d close=%d\n",
+                             fn_enum != nullptr,
+                             g_sys_stats.fn_query_adapter != nullptr,
+                             g_sys_stats.fn_close_adapter != nullptr);
+                std::fclose(dbg);
+            }
+            return false;
+        }
+
+        D3DKMT_ENUMADAPTERS2 enum_a{};
+        LONG enum_st = fn_enum(&enum_a);
+        if (enum_st != 0 || enum_a.NumAdapters == 0) {
+            if (dbg) {
+                std::fprintf(dbg, "EnumAdapters2(count) falhou: status=0x%08lX num=%lu\n",
+                             static_cast<unsigned long>(enum_st),
+                             static_cast<unsigned long>(enum_a.NumAdapters));
+                std::fclose(dbg);
+            }
+            return false;
+        }
+
+        constexpr UINT32 MAX_ADAPTERS = 128;
+        if (enum_a.NumAdapters > MAX_ADAPTERS) {
+            if (dbg) {
+                std::fprintf(dbg, "NumAdapters=%lu acima de MAX_ADAPTERS\n",
+                             static_cast<unsigned long>(enum_a.NumAdapters));
+                std::fclose(dbg);
+            }
+            return false;
+        }
+
+        D3DKMT_ADAPTERINFO infos[MAX_ADAPTERS]{};
+        enum_a.pAdapters = infos;
+        enum_st = fn_enum(&enum_a);
+        if (enum_st != 0) {
+            if (dbg) {
+                std::fprintf(dbg, "EnumAdapters2(fill) falhou: status=0x%08lX\n",
+                             static_cast<unsigned long>(enum_st));
+                std::fclose(dbg);
+            }
+            return false;
+        }
+
+        if (dbg) {
+            std::fprintf(dbg, "NumAdapters=%lu\n", static_cast<unsigned long>(enum_a.NumAdapters));
+        }
+
+        D3DKMT_HANDLE chosen = 0;
+
+        for (UINT32 i = 0; i < enum_a.NumAdapters; ++i) {
+            D3DKMT_HANDLE h = infos[i].hAdapter;
+            bool keep = false;
+
+            UINT32 type_flags = 0;
+            D3DKMT_QUERYADAPTERINFO qt{};
+            qt.hAdapter = h;
+            qt.Type = KMTQAITYPE_ADAPTERTYPE;
+            qt.pPrivateDriverData = &type_flags;
+            qt.PrivateDriverDataSize = sizeof(type_flags);
+            LONG qt_st = g_sys_stats.fn_query_adapter(&qt);
+            bool has_type = (qt_st == 0);
+
+            D3DKMT_ADAPTERREGISTRYINFO reg{};
+            D3DKMT_QUERYADAPTERINFO qr{};
+            qr.hAdapter = h;
+            qr.Type = KMTQAITYPE_ADAPTERREGISTRYINFO;
+            qr.pPrivateDriverData = &reg;
+            qr.PrivateDriverDataSize = sizeof(reg);
+            LONG qr_st = g_sys_stats.fn_query_adapter(&qr);
+
+            char name_ascii[260]{};
+            if (qr_st == 0) wstr_to_ascii_buf(reg.AdapterString, name_ascii, sizeof(name_ascii));
+
+            f32 test_c = 0.0f;
+            LONG perf_st = -1;
+            UINT32 raw_temp = 0, raw_power = 0, raw_fan = 0;
+            bool temp_ok = read_adapter_temp_celsius(
+                g_sys_stats.fn_query_adapter, h, &test_c, &perf_st, &raw_temp, &raw_power, &raw_fan
+            );
+
+            bool skip = has_type && (
+                !(type_flags & ADAPTER_TYPE_RENDER_SUPPORTED) ||
+                (type_flags & ADAPTER_TYPE_SOFTWARE_DEVICE) ||
+                (type_flags & ADAPTER_TYPE_HYBRID_DISCRETE)
+            );
+
+            bool is_hybrid_igpu = has_type && ((type_flags & ADAPTER_TYPE_HYBRID_INTEGRATED) != 0);
+            bool is_discrete_name = (qr_st == 0) && (
+                wstr_contains_ci(reg.AdapterString, "nvidia") ||
+                wstr_contains_ci(reg.AdapterString, "geforce") ||
+                wstr_contains_ci(reg.AdapterString, "quadro") ||
+                wstr_contains_ci(reg.AdapterString, "tesla") ||
+                (wstr_contains_ci(reg.AdapterString, " rx ") && !wstr_contains_ci(reg.AdapterString, "vega")) ||
+                wstr_contains_ci(reg.AdapterString, "arc ") ||
+                wstr_contains_ci(reg.AdapterString, "arc(")
+            );
+
+            bool name_looks_igpu = (qr_st == 0) && !is_discrete_name && (
+                wstr_contains_ci(reg.AdapterString, "radeon(tm) graphics") ||
+                wstr_contains_ci(reg.AdapterString, "vega") ||
+                wstr_contains_ci(reg.AdapterString, "uhd graphics") ||
+                wstr_contains_ci(reg.AdapterString, "iris") ||
+                wstr_contains_ci(reg.AdapterString, "hd graphics") ||
+                (wstr_contains_ci(reg.AdapterString, "radeon") &&
+                 wstr_contains_ci(reg.AdapterString, "graphics"))
+            );
+
+            if (!chosen && !skip && (is_hybrid_igpu || name_looks_igpu) && temp_ok) {
+                chosen = h;
+                keep = true;
+            }
+
+            if (dbg) {
+                std::fprintf(
+                    dbg,
+                    "[%u] name=\"%s\" qr_st=0x%08lX | type_flags=0x%08X qt_st=0x%08lX | "
+                    "perf_st=0x%08lX raw_temp=%u power=%u fan=%u | "
+                    "skip=%d hybrid_igpu=%d name_igpu=%d temp_ok=%d chosen=%d\n",
+                    static_cast<unsigned int>(i),
+                    name_ascii,
+                    static_cast<unsigned long>(qr_st),
+                    static_cast<unsigned int>(type_flags),
+                    static_cast<unsigned long>(qt_st),
+                    static_cast<unsigned long>(perf_st),
+                    static_cast<unsigned int>(raw_temp),
+                    static_cast<unsigned int>(raw_power),
+                    static_cast<unsigned int>(raw_fan),
+                    skip ? 1 : 0,
+                    is_hybrid_igpu ? 1 : 0,
+                    name_looks_igpu ? 1 : 0,
+                    temp_ok ? 1 : 0,
+                    keep ? 1 : 0
+                );
+            }
+
+            if (!keep) {
+                D3DKMT_CLOSEADAPTER ca{ h };
+                g_sys_stats.fn_close_adapter(&ca);
+            }
+        }
+
+        if (dbg) std::fclose(dbg);
+        g_sys_stats.igpu_adapter = chosen;
+    }
+
+    if (!g_sys_stats.igpu_adapter || !g_sys_stats.fn_query_adapter) {
+        return false;
+    }
+
+    return read_adapter_temp_celsius(g_sys_stats.fn_query_adapter, g_sys_stats.igpu_adapter, out_celsius);
+}
+
+void platform_query_system_stats(SystemStats* out) {
+    if (!out) return;
+
+    // 1. Memoria RAM fisica usada pelo processo (Working Set)
+    PROCESS_MEMORY_COUNTERS pmc{};
+    pmc.cb = sizeof(pmc);
+    if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc))) {
+        out->ram_mb = static_cast<f32>(pmc.WorkingSetSize) / (1024.0f * 1024.0f);
+    }
+
+    // 2. Uso total de CPU (lpKernelTime ja inclui lpIdleTime)
+    FILETIME idle_ft{}, kernel_ft{}, user_ft{};
+    if (GetSystemTimes(&idle_ft, &kernel_ft, &user_ft)) {
+        u64 idle = filetime_to_u64(idle_ft);
+        u64 kernel = filetime_to_u64(kernel_ft);
+        u64 user = filetime_to_u64(user_ft);
+
+        if (g_sys_stats.cpu_initialized) {
+            u64 d_idle = idle - g_sys_stats.prev_idle;
+            u64 d_kernel = kernel - g_sys_stats.prev_kernel;
+            u64 d_user = user - g_sys_stats.prev_user;
+            u64 d_total = d_kernel + d_user;
+            if (d_total > 0) {
+                u64 d_busy = (d_total > d_idle) ? (d_total - d_idle) : 0;
+                f32 pct = 100.0f * static_cast<f32>(d_busy) / static_cast<f32>(d_total);
+                if (pct < 0.0f) pct = 0.0f;
+                if (pct > 100.0f) pct = 100.0f;
+                g_sys_stats.last_cpu_percent = pct;
+            }
+        } else {
+            g_sys_stats.cpu_initialized = true;
+        }
+
+        g_sys_stats.prev_idle = idle;
+        g_sys_stats.prev_kernel = kernel;
+        g_sys_stats.prev_user = user;
+        out->cpu_percent = g_sys_stats.last_cpu_percent;
+    }
+
+    // 3. Temperatura: tenta ACPI/CPU primeiro; se nao houver, faz fallback para a iGPU
+    f32 temp_c = 0.0f;
+    if (query_acpi_thermal_celsius(&temp_c)) {
+        out->cpu_temp_c = temp_c;
+        out->cpu_temp_valid = true;
+        out->cpu_temp_is_igpu = false;
+    } else if (query_igpu_temp_celsius(&temp_c)) {
+        out->cpu_temp_c = temp_c;
+        out->cpu_temp_valid = true;
+        out->cpu_temp_is_igpu = true;
+    } else {
+        out->cpu_temp_valid = false;
+        out->cpu_temp_is_igpu = false;
+    }
+}
+
+void platform_sys_stats_shutdown() {
+    if (g_sys_stats.temp_query) {
+        PdhCloseQuery(g_sys_stats.temp_query);
+        g_sys_stats.temp_query = nullptr;
+        g_sys_stats.temp_counter = nullptr;
+    }
+    g_sys_stats.temp_attempted = false;
+
+    if (g_sys_stats.igpu_adapter && g_sys_stats.fn_close_adapter) {
+        D3DKMT_CLOSEADAPTER ca{ g_sys_stats.igpu_adapter };
+        g_sys_stats.fn_close_adapter(&ca);
+        g_sys_stats.igpu_adapter = 0;
+    }
+    g_sys_stats.igpu_attempted = false;
 }

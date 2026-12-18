@@ -87,6 +87,7 @@ struct Scene {
 Mesh mesh_create_box(Arena* arena, const char* name);
 Mesh mesh_create_ground_grid(Arena* arena, const char* name, i32 tiles_per_side);
 Mesh mesh_create_rock(Arena* arena, const char* name);
+Mesh mesh_create_sphere(Arena* arena, const char* name, i32 segments = 10);
 void mesh_recompute_bounds(Mesh* m);
 void register_builtin_meshes(Arena* arena, Mesh* meshes, u32* mesh_count, u32 max_meshes);
 const Mesh* find_mesh_by_name(const Mesh* meshes, u32 count, Str name);

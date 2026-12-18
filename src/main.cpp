@@ -279,7 +279,11 @@ f64 last_time = platform_time_seconds();
 f64 fps_timer = last_time;
 u32 fps_counter = 0;
 
-    Arena world_arena = arena_create(16 * 1024 * 1024);
+platform_query_system_stats(&hud.sys);
+f64 sys_stats_timer = last_time;
+
+
+Arena world_arena = arena_create(16 * 1024 * 1024);
 
 while (platform_poll_events(win, &input)) {
     f64 now = platform_time_seconds();
@@ -363,6 +367,12 @@ while (platform_poll_events(win, &input)) {
         fps_counter = 0;
     }
 
+    if (after_present - sys_stats_timer >= 0.5) {
+        platform_query_system_stats(&hud.sys);
+        sys_stats_timer = after_present;
+    }
+
+
     f64 work_time = platform_time_seconds() - now;
     if (work_time < target_dt) {
         u32 sleep_ms = static_cast<u32>((target_dt - work_time) * 1000.0);
@@ -374,6 +384,7 @@ while (platform_poll_events(win, &input)) {
     platform_window_destroy(win);
     renderer_destroy(renderer);
     audio_shutdown(&audio);
+    platform_sys_stats_shutdown();
     arena_destroy(&perm_arena);
     return 0;
 }

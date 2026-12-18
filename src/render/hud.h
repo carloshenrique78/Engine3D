@@ -26,6 +26,7 @@ struct BitmapFont {
 struct HudState {
     bool visible = true;
     f32 fps = 60.0f;
+    SystemStats sys{};
     bool free_cam_mode = false;
     bool audio_enabled = true;
     const char* font_name = "standart";
