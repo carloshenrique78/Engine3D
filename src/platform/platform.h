@@ -82,7 +82,11 @@ enum KeyCode : u8 {
     KEY_DOWN,
     KEY_LEFT,
     KEY_RIGHT,
-    KEY_COUNT
+    KEY_I,
+    KEY_J,
+    KEY_F6,
+    KEY_F7,
+    KEY_COUNT,
 };
 
 struct InputState {

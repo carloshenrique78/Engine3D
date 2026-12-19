@@ -17,6 +17,7 @@ add_executable(engine3d
     src/game/character.cpp
     src/tests/tests.cpp
     src/audio/audio.cpp
+    src/game/rpg.cpp
 )
 
 target_include_directories(engine3d PRIVATE src)

@@ -63,6 +63,10 @@ static KeyCode map_vk_to_keycode(WPARAM vk) {
         case VK_DOWN:   return KEY_DOWN;
         case VK_LEFT:   return KEY_LEFT;
         case VK_RIGHT:  return KEY_RIGHT;
+        case 'I':       return KEY_I;
+        case 'J':       return KEY_J;
+        case VK_F6:     return KEY_F6;
+        case VK_F7:     return KEY_F7;
         default:        return KEY_NONE;
     }
 }

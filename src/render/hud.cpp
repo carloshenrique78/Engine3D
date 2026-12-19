@@ -60,7 +60,11 @@ static constexpr BitmapGlyph GLYPHS_STANDART_3X5[] = {
     { '%', { 0b101, 0b001, 0b010, 0b100, 0b101 } },
     { '>', { 0b100, 0b010, 0b001, 0b010, 0b100 } },
     { '!', { 0b010, 0b010, 0b010, 0b000, 0b010 } },
-    { '_', { 0b000, 0b000, 0b000, 0b000, 0b111 } }
+    { '_', { 0b000, 0b000, 0b000, 0b000, 0b111 } },
+    { '?', { 0b111, 0b001, 0b010, 0b000, 0b010 } },
+    { '*', { 0b101, 0b010, 0b101, 0b000, 0b000 } },
+    { '=', { 0b000, 0b111, 0b000, 0b111, 0b000 } }
+
 };
 
 static constexpr BitmapFont FONT_STANDART = {
@@ -224,7 +228,7 @@ void hud_draw_text_rich(Framebuffer* fb, i32 x, i32 y, const char* text, u32 col
     }
 }
 
-static void fill_rect_alpha(Framebuffer* fb, i32 x0, i32 y0, i32 w, i32 h, u8 r, u8 g, u8 b, u8 alpha) {
+void hud_fill_rect_alpha(Framebuffer* fb, i32 x0, i32 y0, i32 w, i32 h, u8 r, u8 g, u8 b, u8 alpha) {
     if (!fb || !fb->pixels || w <= 0 || h <= 0) return;
     i32 x1 = std::min(fb->width, x0 + w);
     i32 y1 = std::min(fb->height, y0 + h);
@@ -251,13 +255,20 @@ static void fill_rect_alpha(Framebuffer* fb, i32 x0, i32 y0, i32 w, i32 h, u8 r,
     }
 }
 
-static void draw_rect_border_alpha(Framebuffer* fb, i32 x, i32 y, i32 w, i32 h, u8 r, u8 g, u8 b, u8 alpha) {
+void hud_draw_rect_border_alpha(Framebuffer* fb, i32 x, i32 y, i32 w, i32 h, u8 r, u8 g, u8 b, u8 alpha) {
     if (w < 2 || h < 2) return;
-    fill_rect_alpha(fb, x, y, w, 1, r, g, b, alpha);                 // Topo
-    fill_rect_alpha(fb, x, y + h - 1, w, 1, r, g, b, alpha);         // Base
-    fill_rect_alpha(fb, x, y + 1, 1, h - 2, r, g, b, alpha);         // Esquerda
-    fill_rect_alpha(fb, x + w - 1, y + 1, 1, h - 2, r, g, b, alpha); // Direita
+    hud_fill_rect_alpha(fb, x, y, w, 1, r, g, b, alpha);                 // Topo
+    hud_fill_rect_alpha(fb, x, y + h - 1, w, 1, r, g, b, alpha);         // Base
+    hud_fill_rect_alpha(fb, x, y + 1, 1, h - 2, r, g, b, alpha);         // Esquerda
+    hud_fill_rect_alpha(fb, x + w - 1, y + 1, 1, h - 2, r, g, b, alpha); // Direita
 }
+
+void hud_draw_panel(Framebuffer* fb, i32 x, i32 y, i32 w, i32 h, u8 fill_alpha) {
+    hud_draw_rect_border_alpha(fb, x - 1, y - 1, w + 2, h + 2, 20, 28, 38, 220);
+    hud_draw_rect_border_alpha(fb, x, y, w, h, 98, 128, 158, 238);
+    hud_fill_rect_alpha(fb, x + 1, y + 1, w - 2, h - 2, 38, 52, 68, fill_alpha);
+}
+
 
 void hud_draw(
     const HudState* hud,
@@ -359,10 +370,8 @@ void hud_draw(
     i32 box_w = std::min(fb->width - 8, max_w + pad_x * 2);
     i32 box_h = pad_y * 2 + line_count * line_h - (line_h - font->height);
 
-    // Moldura externa escura, borda interna clara e preenchimento semitransparente
-    draw_rect_border_alpha(fb, box_x - 1, box_y - 1, box_w + 2, box_h + 2, 20, 28, 38, 220);
-    draw_rect_border_alpha(fb, box_x, box_y, box_w, box_h, 98, 128, 158, 238);
-    fill_rect_alpha(fb, box_x + 1, box_y + 1, box_w - 2, box_h - 2, 38, 52, 68, 226);
+    hud_draw_panel(fb, box_x, box_y, box_w, box_h, 226);
+
 
     i32 cur_y = box_y + pad_y;
     for (i32 i = 0; i < line_count; ++i) {

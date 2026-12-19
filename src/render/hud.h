@@ -42,6 +42,10 @@ void hud_draw_text(Framebuffer* fb, i32 x, i32 y, const char* text, u32 color, c
 i32 hud_measure_text_rich(const char* text, const char* default_font = "standart");
 void hud_draw_text_rich(Framebuffer* fb, i32 x, i32 y, const char* text, u32 color, const char* default_font = "standart");
 
+void hud_fill_rect_alpha(Framebuffer* fb, i32 x0, i32 y0, i32 w, i32 h, u8 r, u8 g, u8 b, u8 alpha);
+void hud_draw_rect_border_alpha(Framebuffer* fb, i32 x, i32 y, i32 w, i32 h, u8 r, u8 g, u8 b, u8 alpha);
+void hud_draw_panel(Framebuffer* fb, i32 x, i32 y, i32 w, i32 h, u8 fill_alpha = 226);
+
 void hud_draw(
     const HudState* hud,
     const World* world,

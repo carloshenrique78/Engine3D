@@ -1,0 +1,274 @@
+# Sistemas de RPG - Fase 6 (Itens, Missoes, Dialogos, NPCs e Coletaveis)
+
+player_defaults {
+    hp 100
+    max_hp 100
+    level 1
+    gold 10
+}
+
+item "pocao_vida" {
+    name "Pocao de Vida"
+    desc "Recupera 45 de HP ao usar no inventario."
+    kind consumable
+    heal_hp 45
+    value 15
+    color 230 75 80
+}
+
+item "erva_azul" {
+    name "Erva Azul"
+    desc "Erva do vale. Recupera 25 de HP."
+    kind consumable
+    heal_hp 25
+    value 10
+    color 70 190 235
+}
+
+item "reliquia_solar" {
+    name "Reliquia Solar"
+    desc "Artefato antigo guardado no altar do Santuario."
+    kind quest
+    value 100
+    color 250 210 65
+}
+
+quest "luz_do_santuario" {
+    title "Luz do Santuario"
+    objective "Pegue a Reliquia Solar no altar do Santuario."
+    ready_text "Entregue a Reliquia Solar para Anciao Lira."
+    goal_type collect_item
+    goal_target "reliquia_solar"
+    goal_count 1
+    consume_goal_item 1
+    reward_xp 100
+    reward_gold 50
+    reward_item "pocao_vida"
+    reward_item_qty 1
+}
+
+quest "ervas_do_vale" {
+    title "Ervas do Vale"
+    objective "Leve 1 Erva Azul ao Guardiao Torin."
+    ready_text "Entregue a Erva Azul ao Guardiao Torin."
+    goal_type collect_item
+    goal_target "erva_azul"
+    goal_count 1
+    consume_goal_item 1
+    reward_xp 45
+    reward_gold 25
+    reward_item "pocao_vida"
+    reward_item_qty 1
+}
+
+# === Dialogos: Anciao Lira (exterior) ===
+
+dialogue "anciao_inicio" {
+    speaker "Anciao Lira"
+    text "Viajante! A Reliquia Solar repousa no Santuario ao norte. Traga-a para restaurar a luz do vale."
+    choice {
+        text "Aceito buscar a Reliquia."
+        start_quest "luz_do_santuario"
+        next_node "anciao_aceitou"
+    }
+    choice {
+        text "Preciso de suprimentos antes."
+        req_not_flag "pegou_suprimento"
+        give_item "pocao_vida" 1
+        set_flag "pegou_suprimento"
+        next_node "anciao_suprimento"
+    }
+    choice {
+        text "Agora nao."
+    }
+}
+
+dialogue "anciao_aceitou" {
+    speaker "Anciao Lira"
+    text "O portal esta logo atras de mim. Entre no Santuario e busque a Reliquia Solar sobre o altar."
+    choice {
+        text "Vou agora mesmo."
+    }
+}
+
+dialogue "anciao_suprimento" {
+    speaker "Anciao Lira"
+    text "Tome esta Pocao de Vida. Pressione [I] para abrir o inventario e usar itens quando precisar."
+    choice {
+        text "Aceito buscar a Reliquia."
+        req_quest "luz_do_santuario" 0
+        start_quest "luz_do_santuario"
+        next_node "anciao_aceitou"
+    }
+    choice {
+        text "Obrigado!"
+    }
+}
+
+dialogue "anciao_ativa" {
+    speaker "Anciao Lira"
+    text "Ainda nao trouxe a Reliquia Solar? Ela brilha sobre o altar no interior do Santuario."
+    choice {
+        text "Preciso de suprimentos."
+        req_not_flag "pegou_suprimento"
+        give_item "pocao_vida" 1
+        set_flag "pegou_suprimento"
+        next_node "anciao_suprimento"
+    }
+    choice {
+        text "Estou a caminho."
+    }
+}
+
+dialogue "anciao_pronta" {
+    speaker "Anciao Lira"
+    text "Voce encontrou a Reliquia Solar! Com ela o vale voltara a brilhar em seguranca."
+    choice {
+        text "Entregar a Reliquia Solar."
+        complete_quest "luz_do_santuario"
+        next_node "anciao_final"
+    }
+}
+
+dialogue "anciao_final" {
+    speaker "Anciao Lira"
+    text "Obrigado, heroi! Sua jornada foi gravada nas cronicas. Use [F6] para salvar e [F7] para carregar."
+    choice {
+        text "Ate breve."
+    }
+}
+
+# === Dialogos: Guardiao Torin (santuario) ===
+
+dialogue "guardiao_inicio" {
+    speaker "Guardiao Torin"
+    text "Bem-vindo ao Santuario. Posso restaurar suas forcas ou pedir um pequeno favor do lado de fora."
+    choice {
+        text "Que favor voce precisa?"
+        start_quest "ervas_do_vale"
+        next_node "guardiao_aceitou"
+    }
+    choice {
+        text "Cure meus ferimentos."
+        heal_hp 100
+        next_node "guardiao_curou"
+    }
+    choice {
+        text "Ate logo."
+    }
+}
+
+dialogue "guardiao_aceitou" {
+    speaker "Guardiao Torin"
+    text "Traga 1 Erva Azul do lado de fora. Ha um broto brilhante perto do caminho da entrada."
+    choice {
+        text "Pode deixar comigo."
+    }
+}
+
+dialogue "guardiao_curou" {
+    speaker "Guardiao Torin"
+    text "A luz do altar restaurou totalmente sua energia!"
+    choice {
+        text "Obrigado."
+    }
+}
+
+dialogue "guardiao_ativa" {
+    speaker "Guardiao Torin"
+    text "Quando encontrar uma Erva Azul no exterior, traga para mim."
+    choice {
+        text "Cure meus ferimentos."
+        heal_hp 100
+        next_node "guardiao_curou"
+    }
+    choice {
+        text "Vou procurar."
+    }
+}
+
+dialogue "guardiao_pronta" {
+    speaker "Guardiao Torin"
+    text "Essa Erva Azul vai manter os incensos do Santuario acesos! Pode me entregar?"
+    choice {
+        text "Entregar a Erva Azul."
+        complete_quest "ervas_do_vale"
+        heal_hp 100
+        next_node "guardiao_final"
+    }
+}
+
+dialogue "guardiao_final" {
+    speaker "Guardiao Torin"
+    text "Que a paz do Santuario acompanhe sempre os seus passos."
+    choice {
+        text "Cure meus ferimentos."
+        heal_hp 100
+        next_node "guardiao_curou"
+    }
+    choice {
+        text "Ate logo."
+    }
+}
+
+# === NPCs ===
+
+npc "anciao" {
+    name "Anciao Lira"
+    zone "exterior"
+    pos -2.2 1.0 -1.2
+    yaw 0.65
+    auto_ground 1
+    interact_radius 2.7
+    tunic_color 64 118 168
+    accent_color 225 190 95
+    skin_color 232 198 168
+    quest "luz_do_santuario"
+    default_node "anciao_inicio"
+    active_node "anciao_ativa"
+    ready_node "anciao_pronta"
+    done_node "anciao_final"
+}
+
+npc "guardiao" {
+    name "Guardiao Torin"
+    zone "santuario"
+    pos 2.2 0.0 1.5
+    yaw -2.20
+    auto_ground 0
+    interact_radius 2.7
+    tunic_color 128 76 112
+    accent_color 235 205 120
+    skin_color 218 182 152
+    quest "ervas_do_vale"
+    default_node "guardiao_inicio"
+    active_node "guardiao_ativa"
+    ready_node "guardiao_pronta"
+    done_node "guardiao_final"
+}
+
+# === Itens Coletaveis no Mundo ===
+
+world_item "erva_azul_ext" {
+    item "erva_azul"
+    zone "exterior"
+    pos 2.4 1.0 0.4
+    count 1
+    auto_ground 1
+}
+
+world_item "pocao_ext" {
+    item "pocao_vida"
+    zone "exterior"
+    pos 4.2 1.0 -2.0
+    count 1
+    auto_ground 1
+}
+
+world_item "reliquia_santuario" {
+    item "reliquia_solar"
+    zone "santuario"
+    pos 0.0 0.85 -3.5
+    count 1
+    auto_ground 0
+}

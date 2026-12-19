@@ -11,6 +11,8 @@
 #include "game/character.h"
 #include "render/hud.h"
 #include "audio/audio.h"
+#include "game/rpg.h"
+
 
 #include <cstdio>
 #include <cstring>
@@ -90,6 +92,7 @@ static void update_free_camera(Camera* cam, const InputState& in, f32 dt) {
 
 static void render_character_overlay_pass(
     const Character* ch,
+    const RpgState* rpg,
     const World* world,
     Renderer3D* renderer,
     Framebuffer* fb,
@@ -109,9 +112,9 @@ static void render_character_overlay_pass(
 
     renderer_begin_pass(renderer, fb, pass);
     character_render(ch, renderer);
+    if (rpg) rpg_render_world(rpg, world, renderer);
     renderer_end_pass(renderer, use_multithread);
 }
-
 
 static void dispatch_character_audio(const Character* ch, const World* world, AudioSystem* audio) {
     if (!ch || !world || !audio) return;
@@ -134,6 +137,21 @@ static void dispatch_character_audio(const Character* ch, const World* world, Au
             }
         }
     }
+}
+
+static void dispatch_rpg_audio(RpgState* rpg, AudioSystem* audio) {
+    if (!rpg || !audio) return;
+    u32 ev = rpg->frame_events;
+    rpg->frame_events = RPG_EVT_NONE;
+    if (ev == RPG_EVT_NONE) return;
+
+    if (ev & RPG_EVT_QUEST_COMPLETE) audio_play_sfx(audio, "portal", 0.72f, 1.15f, 0.0f);
+    else if (ev & RPG_EVT_QUEST_UPDATE) audio_play_sfx(audio, "ui_toggle", 0.95f, 1.45f, 0.0f);
+    else if (ev & RPG_EVT_ITEM_PICKUP) audio_play_sfx(audio, "ui_toggle", 0.90f, 1.32f, 0.0f);
+    else if (ev & RPG_EVT_ITEM_USE) audio_play_sfx(audio, "ui_toggle", 0.85f, 1.22f, 0.0f);
+    else if (ev & RPG_EVT_SAVE_OK) audio_play_sfx(audio, "ui_toggle", 0.80f, 1.18f, 0.0f);
+    else if (ev & RPG_EVT_LOAD_OK) audio_play_sfx(audio, "ui_toggle", 0.80f, 0.94f, 0.0f);
+    else if (ev & RPG_EVT_INTERACT) audio_play_sfx(audio, "ui_toggle", 0.75f, 1.05f, 0.0f);
 }
 
 
@@ -185,6 +203,16 @@ int main(int argc, char** argv) {
     // Posiciona o heroi no plato em frente ao Santuario olhando para -Z
     character_spawn(&hero, &spring_cam, &world, { 0.0f, 1.5f, 2.5f }, -PI32 * 0.5f);
 
+    RpgState* rpg = arena_push_array<RpgState>(&perm_arena, 1);
+    if (!rpg || !rpg_load_from_file(&perm_arena, rpg, "assets/rpg_phase6.txt")) {
+        if (!headless) platform_show_error("Engine3D - Erro", "Falha ao carregar 'assets/rpg_phase6.txt'.");
+        std::printf("[ERRO] Falha ao carregar 'assets/rpg_phase6.txt'.\n");
+        arena_destroy(&perm_arena);
+        return 1;
+    }
+    rpg_bind_world_zones(rpg, &world);
+
+
     AudioSystem audio{};
     audio_init(&perm_arena, &audio, !headless);
     if (audio_load_from_file(&perm_arena, &audio, "assets/audio_phase5.txt")) {
@@ -224,9 +252,11 @@ int main(int argc, char** argv) {
             if (headless_wav) {
                 audio_mix_stereo_i16(&audio, headless_wav + f * samples_per_frame * 2, samples_per_frame);
             }
+            rpg_update(rpg, &hero, &world, 1.0f / 60.0f);
             world_update(&world, world.camera.pos, 1.0f / 60.0f);
             last_stats = world_render(&world, renderer, &fb, true, true);
-            render_character_overlay_pass(&hero, &world, renderer, &fb, true, true);
+            render_character_overlay_pass(&hero, rpg, &world, renderer, &fb, true, true);
+
         }
 
         f64 elapsed = platform_time_seconds() - t0;
@@ -291,7 +321,8 @@ while (platform_poll_events(win, &input)) {
     if (dt > 0.05f) dt = 0.05f;
     last_time = now;
 
-    if (input.pressed[KEY_ESCAPE]) break;
+    if (input.pressed[KEY_ESCAPE] && rpg->panel == RPG_PANEL_NONE) break;
+
     if (input.pressed[KEY_T]) {
         hud.visible = !hud.visible;
         audio_play_sfx(&audio, "ui_toggle", 0.8f, hud.visible ? 1.1f : 0.9f, 0.0f);
@@ -305,7 +336,7 @@ while (platform_poll_events(win, &input)) {
     editor_set_status(&editor, audio.muted ? "SOM MUDO [M]" : "SOM ATIVADO [M]", 1.8f);
     }
     if (input.pressed[KEY_F]) enable_fog = !enable_fog;
-    if (input.pressed[KEY_C] && !editor.active) {
+        if (input.pressed[KEY_C] && !editor.active && rpg->panel == RPG_PANEL_NONE) {
         hud.free_cam_mode = !hud.free_cam_mode;
         if (!hud.free_cam_mode) {
             if (hero.zone != world.active_zone) {
@@ -322,30 +353,43 @@ while (platform_poll_events(win, &input)) {
     bool editor_reload = false;
     editor_update(&editor, &world, input, fb.width, fb.height, dt, &editor_reload);
 
-    if (reload_world || editor_reload) {
-        arena_reset(&world_arena);
-        World reloaded{};
-        if (world_load_from_file(&world_arena, world_path, &reloaded)) {
-            world = reloaded;
-            editor_init(&world_arena, &editor, world_path);
-            character_spawn(&hero, &spring_cam, &world, { 0.0f, 1.5f, 2.5f }, -PI32 * 0.5f);
-            editor_set_status(&editor, "MUNDO RECARREGADO DO TEXTO", 2.0f);
-        }
-    } else if (editor.active || hud.free_cam_mode) {
-        Vec3 prev_cam = world.camera.pos;
-        update_free_camera(&world.camera, input, dt);
-        character_update_animation(&hero, dt);
-        world_update(&world, prev_cam, dt);
-    } else {
-        character_update(&hero, &world, &spring_cam, input, dt);
-        dispatch_character_audio(&hero, &world, &audio);
-        world_update(&world, world.camera.pos, dt);
+    bool rpg_blocks_move = rpg_handle_input(
+    rpg, &hero, &spring_cam, &world, input,
+    !editor.active && !hud.free_cam_mode
+);
+
+if (reload_world || editor_reload) {
+    arena_reset(&world_arena);
+    World reloaded{};
+    if (world_load_from_file(&world_arena, world_path, &reloaded)) {
+        world = reloaded;
+        editor_init(&world_arena, &editor, world_path);
+        character_spawn(&hero, &spring_cam, &world, { 0.0f, 1.5f, 2.5f }, -PI32 * 0.5f);
+        rpg_bind_world_zones(rpg, &world);
+        editor_set_status(&editor, "MUNDO RECARREGADO DO TEXTO", 2.0f);
     }
+} else if (editor.active || hud.free_cam_mode) {
+    Vec3 prev_cam = world.camera.pos;
+    update_free_camera(&world.camera, input, dt);
+    character_update_animation(&hero, dt);
+    world_update(&world, prev_cam, dt);
+} else if (rpg_blocks_move) {
+    hero.vel = Vec3{};
+    character_update_animation(&hero, dt);
+    world_update(&world, world.camera.pos, dt);
+} else {
+    character_update(&hero, &world, &spring_cam, input, dt);
+    rpg_resolve_hero_collision(rpg, &hero);
+    dispatch_character_audio(&hero, &world, &audio);
+    world_update(&world, world.camera.pos, dt);
+}
 
-    audio_update(&audio, dt);
+rpg_update(rpg, &hero, &world, dt);
+dispatch_rpg_audio(rpg, &audio);
+audio_update(&audio, dt);
 
-    WorldRenderStats stats = world_render(&world, renderer, &fb, enable_fog, use_multithread);
-    render_character_overlay_pass(&hero, &world, renderer, &fb, enable_fog, use_multithread);
+WorldRenderStats stats = world_render(&world, renderer, &fb, enable_fog, use_multithread);
+render_character_overlay_pass(&hero, rpg, &world, renderer, &fb, enable_fog, use_multithread);
 
     if (input.pressed[KEY_V] && text_buf) {
         platform_attach_console();
@@ -357,6 +401,7 @@ while (platform_poll_events(win, &input)) {
 
     editor_draw_overlay(&editor, &world, renderer, &fb);
     hud_draw(&hud, &world, &hero, &spring_cam, &editor, &fb);
+    rpg_draw_ui(rpg, &world, &editor, hud.visible, hud.font_name, &fb);
     platform_present_framebuffer(win, &fb);
 
     fps_counter++;

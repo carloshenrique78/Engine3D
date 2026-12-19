@@ -8,6 +8,8 @@
 #include "../world/terrain.h"
 #include "../world/world.h"
 #include "../world/editor.h"
+#include "../game/rpg.h"
+
 #include <cstdio>
 #include <cmath>
 #include <cstring>
@@ -582,6 +584,156 @@ static bool test_character_audio_events() {
     return true;
 }
 
+// === Testes da Fase 6 (RPG: NPCs, Dialogos, Inventario, Missoes e Save/Load) ===
+
+static bool test_rpg_text_parser() {
+    Arena a = arena_create(16 * 1024 * 1024);
+    World w{};
+    TEST_ASSERT(world_load_from_file(&a, "assets/world_phase3.txt", &w));
+
+    RpgState* rpg = arena_push_array<RpgState>(&a, 1);
+    TEST_ASSERT(rpg != nullptr);
+    TEST_ASSERT(rpg_load_from_file(&a, rpg, "assets/rpg_phase6.txt"));
+    rpg_bind_world_zones(rpg, &w);
+
+    TEST_ASSERT(rpg->item_def_count >= 3);
+    TEST_ASSERT(rpg->quest_count >= 2);
+    TEST_ASSERT(rpg->npc_count >= 2);
+    TEST_ASSERT(rpg->world_item_count >= 3);
+    TEST_ASSERT(rpg->dialogue_count >= 12);
+    TEST_ASSERT(rpg->npcs[0].zone_idx == 0);
+    TEST_ASSERT(rpg->npcs[1].zone_idx == 1);
+
+    arena_destroy(&a);
+    return true;
+}
+
+static bool test_rpg_dialogue_and_inventory() {
+    Arena a = arena_create(16 * 1024 * 1024);
+    World w{};
+    TEST_ASSERT(world_load_from_file(&a, "assets/world_phase3.txt", &w));
+
+    RpgState* rpg = arena_push_array<RpgState>(&a, 1);
+    TEST_ASSERT(rpg_load_from_file(&a, rpg, "assets/rpg_phase6.txt"));
+    rpg_bind_world_zones(rpg, &w);
+
+    // Fala com Anciao Lira -> escolhe suprimentos -> recebe pocao e flag
+    i32 anciao_idx = rpg_find_npc_idx(rpg, "anciao");
+    TEST_ASSERT(anciao_idx >= 0);
+    TEST_ASSERT(rpg_start_dialogue(rpg, anciao_idx));
+    TEST_ASSERT(rpg->panel == RPG_PANEL_DIALOGUE);
+
+    // Opcao 1 = "Preciso de suprimentos antes."
+    TEST_ASSERT(rpg_choose_dialogue_option(rpg, 1));
+    TEST_ASSERT(rpg_get_flag(rpg, "pegou_suprimento"));
+    TEST_ASSERT(rpg_item_count(rpg, "pocao_vida") == 1);
+
+    // Testa uso da pocao no inventario
+    rpg->hero_hp = 50;
+    TEST_ASSERT(rpg_use_inventory_slot(rpg, 0));
+    TEST_ASSERT(rpg->hero_hp == 95);
+    TEST_ASSERT(rpg_item_count(rpg, "pocao_vida") == 0);
+
+    arena_destroy(&a);
+    return true;
+}
+
+static bool test_rpg_quest_completion_and_levelup() {
+    Arena a = arena_create(16 * 1024 * 1024);
+    World w{};
+    TEST_ASSERT(world_load_from_file(&a, "assets/world_phase3.txt", &w));
+
+    Character hero{};
+    SpringArmCamera cam{};
+    TEST_ASSERT(character_load_from_file(&a, "assets/character_hero.txt", &hero, &cam));
+
+    RpgState* rpg = arena_push_array<RpgState>(&a, 1);
+    TEST_ASSERT(rpg_load_from_file(&a, rpg, "assets/rpg_phase6.txt"));
+    rpg_bind_world_zones(rpg, &w);
+
+    // 1. Aceita missao principal com Anciao Lira
+    i32 anciao_idx = rpg_find_npc_idx(rpg, "anciao");
+    TEST_ASSERT(rpg_start_dialogue(rpg, anciao_idx));
+    TEST_ASSERT(rpg_choose_dialogue_option(rpg, 0));
+    i32 qi = rpg_find_quest_idx(rpg, "luz_do_santuario");
+    TEST_ASSERT(qi >= 0 && rpg->quests[qi].status == QUEST_ACTIVE);
+
+    // 2. Entra no santuario e coleta Reliquia Solar no altar
+    hero.zone = 1;
+    w.active_zone = 1;
+    hero.pos = { 0.0f, 0.0f, -2.0f };
+    TEST_ASSERT(rpg_interact_nearest(rpg, &hero, &w));
+    TEST_ASSERT(rpg_item_count(rpg, "reliquia_solar") == 1);
+    TEST_ASSERT(rpg->quests[qi].status == QUEST_READY);
+
+    // 3. Retorna para Anciao Lira e entrega a Reliquia -> Nivel 2
+    hero.zone = 0;
+    w.active_zone = 0;
+    TEST_ASSERT(rpg_start_dialogue(rpg, anciao_idx));
+    TEST_ASSERT(rpg_choose_dialogue_option(rpg, 0));
+    TEST_ASSERT(rpg->quests[qi].status == QUEST_COMPLETED);
+    TEST_ASSERT(rpg_item_count(rpg, "reliquia_solar") == 0);
+    TEST_ASSERT(rpg->hero_level == 2);
+    TEST_ASSERT(rpg->hero_gold == 60);
+
+    arena_destroy(&a);
+    return true;
+}
+
+static bool test_rpg_save_and_load_roundtrip() {
+    Arena a = arena_create(16 * 1024 * 1024);
+    World w{};
+    TEST_ASSERT(world_load_from_file(&a, "assets/world_phase3.txt", &w));
+
+    Character hero{};
+    SpringArmCamera cam{};
+    TEST_ASSERT(character_load_from_file(&a, "assets/character_hero.txt", &hero, &cam));
+
+    RpgState* rpg = arena_push_array<RpgState>(&a, 1);
+    TEST_ASSERT(rpg_load_from_file(&a, rpg, "assets/rpg_phase6.txt"));
+    rpg_bind_world_zones(rpg, &w);
+
+    // Modifica estado e salva em texto
+    hero.zone = 1;
+    w.active_zone = 1;
+    hero.pos = { 1.5f, 0.0f, 2.25f };
+    rpg->hero_hp = 65;
+    rpg->hero_gold = 77;
+    rpg->hero_xp = 30;
+    rpg_add_item(rpg, "erva_azul", 2);
+    rpg_set_flag(rpg, "pegou_suprimento", true);
+    rpg->world_items[0].collected = true;
+    i32 qi = rpg_find_quest_idx(rpg, "luz_do_santuario");
+    rpg->quests[qi].status = QUEST_ACTIVE;
+
+    const char* save_path = "build/test_rpg_save.txt";
+    TEST_ASSERT(rpg_save_to_file(rpg, &hero, &w, save_path));
+
+    // Altera tudo para valores diferentes e recarrega do save
+    hero.zone = 0;
+    w.active_zone = 0;
+    hero.pos = { 0.0f, 1.0f, 0.0f };
+    rpg->hero_hp = 10;
+    rpg->hero_gold = 0;
+    rpg->hero_xp = 0;
+    rpg->inventory_count = 0;
+    rpg->flag_count = 0;
+    rpg->world_items[0].collected = false;
+    rpg->quests[qi].status = QUEST_LOCKED;
+
+    TEST_ASSERT(rpg_load_save_from_file(rpg, &hero, &cam, &w, save_path));
+    TEST_ASSERT(hero.zone == 1 && w.active_zone == 1);
+    TEST_ASSERT(std::fabs(hero.pos.x - 1.5f) < 1e-2f && std::fabs(hero.pos.z - 2.25f) < 1e-2f);
+    TEST_ASSERT(rpg->hero_hp == 65 && rpg->hero_gold == 77 && rpg->hero_xp == 30);
+    TEST_ASSERT(rpg_item_count(rpg, "erva_azul") == 2);
+    TEST_ASSERT(rpg_get_flag(rpg, "pegou_suprimento"));
+    TEST_ASSERT(rpg->world_items[0].collected);
+    TEST_ASSERT(rpg->quests[qi].status == QUEST_ACTIVE);
+
+    arena_destroy(&a);
+    return true;
+}
+
 
 i32 run_all_tests() {
     std::printf("=== Executando Suite de Testes (Fase 1 + Fase 2 + Fase 3 + Fase 4) ===\n");
@@ -605,7 +757,12 @@ i32 run_all_tests() {
         { "Spring-Arm Camera Wall Avoid",    test_spring_arm_wall_avoidance },
         { "Audio Text Parser & Notes",       test_audio_text_parser_and_notes },
         { "Audio Synth Determinism & WAV",   test_audio_synth_determinism_and_wav },
-        { "Character Audio Events",          test_character_audio_events }
+        { "Character Audio Events",          test_character_audio_events },
+        { "RPG Text Parser & Bindings",      test_rpg_text_parser },
+        { "RPG Dialogue & Inventory",        test_rpg_dialogue_and_inventory },
+        { "RPG Quest Complete & Level Up",   test_rpg_quest_completion_and_levelup },
+        { "RPG Save/Load Roundtrip",         test_rpg_save_and_load_roundtrip }
+
 
     };
 
